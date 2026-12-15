@@ -60,7 +60,7 @@ def card_html(c, grades=None):
             continue
         w, h = Image.open(p).size
         src = html.escape(rel)
-        imgs.append(f'<a href="{src}"><img src="{src}" width="{w}" height="{h}" loading="lazy" '
+        imgs.append(f'<a href="{src}" target="_blank"><img src="{src}" width="{w}" height="{h}" loading="lazy" '
                     f'alt="Report card for {html.escape(c["name"])}"></a>')
     rows = [("Decimal degrees", f'{c["lat"]:.6f}, {c["lon"]:.6f}'), ("Boat GPS", boat_gps(c["lat"], c["lon"])),
             ("Depth", c["depth"]), ("Size", c["size"]), ("Notes", c["note"])]
@@ -188,23 +188,40 @@ SCRIPT = r"""
 const D = JSON.parse(document.getElementById("data").textContent);
 const cols = D.cols, rows = D.rows, I = Object.fromEntries(cols.map((c, i) => [c, i]));
 const STORE = "shipwreck-labels-v1", NAMES = {boat: "Boat", not: "Not", maybe: "Maybe"};
+// inside app.py the page saves each click straight to results\labels.csv; opened by itself it uses this browser
+const APP = !!document.querySelector('meta[name="hunter-app"]');
 let clicks = {};
-try { clicks = JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) { clicks = {}; }
+if (!APP) try { clicks = JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) { clicks = {}; }
 const keyOf = r => [r[I.survey], r[I.pass], r[I.rank], r[I.lat], r[I.lon]].join("|");
 const near = (a, b) => Math.abs(Number(a) - Number(b)) < 1e-4;
 const byKey = Object.fromEntries(rows.map(r => [keyOf(r), r]));
 // labels already in results\labels.csv, matched to hits by survey, pass, rank and (if saved) the spot
-const fileRow = {}, matched = new Set();
-D.labels.rows.forEach((l, j) => {
-  const r = rows.find(r => r[I.survey] === l.survey && r[I.pass] === l.pass && String(r[I.rank]) === String(l.rank)
-    && (!l.lat || (near(r[I.lat], l.lat) && near(r[I.lon], l.lon))));
-  if (r) { fileRow[keyOf(r)] = l; matched.add(j); }
-});
+let fileRow = {}, matched = new Set();
+function matchLabels() {
+  fileRow = {}; matched = new Set();
+  D.labels.rows.forEach((l, j) => {
+    const r = rows.find(r => r[I.survey] === l.survey && r[I.pass] === l.pass && String(r[I.rank]) === String(l.rank)
+      && (!l.lat || (near(r[I.lat], l.lat) && near(r[I.lon], l.lon))));
+    if (r) { fileRow[keyOf(r)] = l; matched.add(j); }
+  });
+}
+matchLabels();
 function labelOf(k) {
   if (k in clicks) return clicks[k];
   return fileRow[k] ? String(fileRow[k].label || "").trim().toLowerCase() : "";
 }
+async function saveLabel(k, v) {
+  const r = byKey[k];
+  try {
+    const res = await fetch("/api/label", {method: "POST", headers: {"Content-Type": "application/json", "X-Hunter": "1"},
+      body: JSON.stringify({survey: r[I.survey], pass: r[I.pass], rank: r[I.rank], lat: r[I.lat], lon: r[I.lon], label: v})});
+    const out = await res.json();
+    if (!res.ok) throw new Error(out.error || res.status);
+    D.labels = out.labels; matchLabels(); refresh();
+  } catch (e) { alert("Couldn't save that label: " + e.message); }
+}
 function setLabel(k, v) {
+  if (APP) return saveLabel(k, labelOf(k) === v ? "" : v);
   clicks[k] = labelOf(k) === v ? "" : v;
   try { localStorage.setItem(STORE, JSON.stringify(clicks)); } catch (e) { alert("This browser won't save labels: " + e); }
   refresh();
@@ -235,7 +252,13 @@ function show() {
   for (const r of list) {
     const tr = document.createElement("tr"), td = document.createElement("td"), div = document.createElement("div");
     div.className = "lab"; buttons(keyOf(r), div); td.append(div); tr.append(td);
-    for (const v of r) { const c = document.createElement("td"); c.textContent = v; tr.append(c); }
+    r.forEach((v, i) => {
+      const c = document.createElement("td");
+      if (cols[i] === "card" && v) {
+        const a = document.createElement("a"); a.href = v; a.target = "_blank"; a.textContent = "open card"; c.append(a);
+      } else c.textContent = v;
+      tr.append(c);
+    });
     body.append(tr);
   }
   count.textContent = list.length + " of " + rows.length + " hits shown";
@@ -292,6 +315,13 @@ for (const b of document.querySelectorAll(".pill")) b.addEventListener("click", 
   show();
 });
 q.addEventListener("input", show); sort.addEventListener("change", show); refresh();
+if (APP) {
+  document.getElementById("dlnote").textContent = "In the app, every click is saved to results\\labels.csv right away.";
+  fetch("/api/lmstudio").then(r => r.json()).then(s => {
+    document.getElementById("lm").textContent = s.up ? "LM Studio: on (" + (s.models.join(", ") || "no model loaded") + ")"
+      : "LM Studio: off";
+  }).catch(() => {});
+}
 """
 
 
@@ -305,11 +335,11 @@ def build(hits_csv=RESULTS / "master_hits_checked.csv", out=RESULTS / "index.htm
     add_extras(rows, Path(hits_csv).parent)
     cols = ["boat_score", "ml_score", "ai_grade", "looks_seen", "survey", "pass", "rank", "lat", "lon", "bump_height_m",
             "depth_m", "length_m", "width_m", "nearest_known_m", "known_within_1km", "awois_hint", "history_hint",
-            "years_seen"]
+            "years_seen", "card"]
     auto = auto_candidates(rows)
     favs = [dict(c, key=next((key_of(r) for r in rows if abs(num(r["lat"]) - c["lat"]) < 1e-5
                               and abs(num(r["lon"]) - c["lon"]) < 1e-5), "")) for c in CANDIDATES]
-    data = json.dumps({"cols": cols, "rows": [[r.get(k, "") for k in cols] for r in rows],
+    data = json.dumps({"cols": cols, "rows": [[rel(r.get(k)) if k == "card" else r.get(k, "") for k in cols] for r in rows],
                        "labels": load_label_file(Path(hits_csv).parent)}).replace("<", "\\u003c")  # can't close <script>
     head = "<th scope=col>Your label</th>" + "".join(f"<th scope=col>{html.escape(k)}</th>" for k in cols)
     cmds = "".join(f"<li><p>{html.escape(t)}</p><pre><code>{html.escape(c)}</code></pre></li>" for t, c in COMMANDS)
@@ -355,7 +385,8 @@ opinion only.</p>
 this browser. <b>Download labels.csv</b>, save it as <code>results\\labels.csv</code>, then run
 <code>python -m hunter.learn_from_labels</code> and rebuild this page. "Maybe" is not downloaded: the learner only
 takes boat or not.</p>
-<p><button type="button" id="dl">Download labels.csv</button> <span id="tally" aria-live="polite"></span></p>
+<p><button type="button" id="dl">Download labels.csv</button> <span id="tally" aria-live="polite"></span>
+<span id="dlnote"></span> <span id="lm" aria-live="polite"></span></p>
 <div class="map">{florida_svg()}<p class="legend"><span class="dot boat"></span>Boat <span class="dot not"></span>Not
 <span class="dot maybe"></span>Maybe <span class="dot none"></span>Not labeled yet. Rough outline; click a dot to
 show its survey below.</p></div>

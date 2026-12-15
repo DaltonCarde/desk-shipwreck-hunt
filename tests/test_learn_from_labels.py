@@ -41,11 +41,14 @@ with tempfile.TemporaryDirectory() as d:
         raise AssertionError("too few labels must stop with a message")
     except SystemExit as e:
         assert "at least 5" in str(e), e
-    labeled.assign(label="maybe").to_csv(d / "bad.csv", index=False)
+    labeled.assign(label="bota").to_csv(d / "bad.csv", index=False)
     try:
         learn_from_labels.run(d / "hits.csv", d / "bad.csv", d / "x.csv")
-        raise AssertionError("a label that isn't boat/not must stop with a message")
+        raise AssertionError("a label that isn't boat/not/maybe must stop with a message")
     except SystemExit as e:
-        assert "row 2" in str(e) and "maybe" in str(e), e
+        assert "row 2" in str(e) and "bota" in str(e), e
+    pd.concat([labeled, labeled.iloc[:1].assign(survey="M1", label="maybe")]).to_csv(d / "maybe.csv", index=False)
+    _, acc_maybe = learn_from_labels.run(d / "hits.csv", d / "maybe.csv", d / "x.csv")  # "maybe" is skipped, not fatal
+    assert acc_maybe == accuracy, (acc_maybe, accuracy)
 print("SELF-TEST PASSED: learned long-and-tall = boat from 20 labels, guessed hidden labels right, scored the "
       "unlabeled hits sensibly, and stopped kindly on too few or bad labels.")

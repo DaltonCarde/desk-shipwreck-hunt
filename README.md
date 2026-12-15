@@ -83,12 +83,14 @@ flowchart LR
 
 ```text
 desk-shipwreck-hunt/
-├── hunt.py              ← start here: one command does the whole hunt
+├── app.py               ← start here: click-and-run app in your browser
+├── hunt.py              ← one command does the whole hunt
 ├── hunter/              ← the tools (run any of them with: python -m hunter.<name>)
 │   ├── run_batch.py         download + hunt whole surveys
 │   ├── find_bumps.py        find boat-sized bumps on a depth map
 │   ├── check_hits.py        fact-check every hit, add boat_score
 │   ├── make_index.py        build the results page
+│   ├── app_page.html        the app's page
 │   └── ...                  11 more tools (table below)
 ├── tests/               ← offline self-tests + run_all.py
 ├── examples/            ← starter files for history clues and labels
@@ -101,6 +103,7 @@ desk-shipwreck-hunt/
 
 | Tool | What it does |
 |------|--------------|
+| `app.py` | **Click-and-run app:** hunts, labels, retraining and disk space, in your browser on this PC only |
 | `hunt.py` | **One command:** finds NOAA surveys in a circle, hunts them, fact-checks, and rebuilds the results page |
 | `hunter/run_batch.py` | Downloads and hunts whole surveys by name (`H13287 H13283 ...`) |
 | `hunter/find_bumps.py` | Finds boat-sized bumps on one depth map and skips known wrecks |
@@ -128,19 +131,38 @@ Always run them from the project folder, so they find `data\` and `results\`.
 
 You need **Windows**, **Python 3.12** and about **1 GB of free memory**. Open **PowerShell** in this folder.
 
-**1. Make a private toolbox for this project:**
+**First time only:** make a private toolbox for this project, then put the tools in it (takes a few minutes):
 
 ```powershell
 py -3.12 -m venv .venv
 ```
 
-**2. Put the tools in it** (takes a few minutes):
-
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-**3. Check that everything works** with a fake seafloor (no downloads needed):
+**1. Open the click-and-run app:**
+
+```powershell
+.\.venv\Scripts\python.exe app.py
+```
+
+Then open **http://127.0.0.1:8766** in your browser. It runs only on your own PC (nothing extra to install),
+and you stop it with **Ctrl+C**.
+
+- **New Hunt:** click a spot on the Florida map (or type it), pick a radius, tick what to run (Dry Run
+  Preview, NOAA Sonar, Shallow LiDAR, Old Newspapers, AI Card Grader) and press **Run Hunt**. The output
+  shows up live.
+- **Results & Training:** your results page. Click **Boat**, **Not** or **Maybe** and it is saved to
+  `results\labels.csv` right away ("Maybe" is kept but not learned from). **Retrain Learner** relearns from
+  your labels and rebuilds the page. A light shows whether LM Studio is on.
+- **Storage:** how big each `data\` folder is and how many hits it found. Raw `.bag`/`.tif` maps of NOAA
+  survey folders that found nothing can be cleared with one click (it asks first). `reference`, `H13283`,
+  `H13284`, favorites, shortlist spots and surveys you studied up close are always kept.
+
+Like typing instead? Everything the app does is also a command:
+
+**2. Check that everything works** with a fake seafloor (no downloads needed):
 
 ```powershell
 .\.venv\Scripts\python.exe tests\run_all.py find_bumps
@@ -148,7 +170,7 @@ py -3.12 -m venv .venv
 
 If it says **1 of 1 tests passed**, you're ready.
 
-**4. See which NOAA surveys cover a spot** (this example circle is around a known, charted wreck):
+**3. See which NOAA surveys cover a spot** (this example circle is around a known, charted wreck):
 
 ```powershell
 .\.venv\Scripts\python.exe hunt.py --lat 27.538056 --lon -82.869908 --radius 5000 --dry-run
@@ -157,7 +179,7 @@ If it says **1 of 1 tests passed**, you're ready.
 Leave out `--dry-run` to really hunt: it downloads the maps, hunts them, fact-checks every hit, makes report
 cards and rebuilds `results\index.html`. Add `--grade` to let a local AI grade the cards.
 
-**5. Use one tool on its own,** for example hunt a single survey, then fact-check and rebuild the page:
+**4. Use one tool on its own,** for example hunt a single survey, then fact-check and rebuild the page:
 
 ```powershell
 .\.venv\Scripts\python.exe -m hunter.run_batch H13177

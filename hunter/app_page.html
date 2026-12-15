@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shipwreck hunter</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;margin:0;color:#1b2430;background:#f6f8fa}
+header,main{max-width:1200px;margin:auto;padding:0 16px}
+h1{margin:20px 0 4px;font-size:28px} [role=tablist]{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+button{font:inherit;padding:6px 12px;border:1px solid #8c959f;border-radius:6px;background:#fff;cursor:pointer}
+button:disabled{opacity:.5;cursor:default} :focus-visible{outline:3px solid #0969da;outline-offset:2px}
+[role=tab][aria-selected=true]{background:#0969da;color:#fff;border-color:#0969da}
+.go{background:#1a7f37;color:#fff;border-color:#1a7f37} .danger{border-color:#cf222e;color:#cf222e}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px} @media (max-width:800px){.grid{grid-template-columns:1fr}}
+#map{width:100%;height:auto;background:#d6e9f5;border:1px solid #d0d7de;cursor:crosshair}
+fieldset{border:1px solid #d0d7de;border-radius:8px;background:#fff;margin:0 0 12px}
+label{display:block;margin:4px 0} input[type=number],input[type=text]{font:inherit;padding:4px 6px;width:min(220px,100%)}
+.hint{font-size:14px;color:#57606a;margin:0 0 4px 26px}
+pre{background:#0d1117;color:#e6edf3;padding:10px;border-radius:8px;height:340px;overflow:auto;white-space:pre-wrap;font-size:13px}
+iframe{width:100%;height:80vh;border:1px solid #d0d7de;border-radius:8px;background:#fff}
+.wrap{overflow-x:auto} table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}
+th,td{border:1px solid #d0d7de;padding:4px 8px;text-align:left} th{background:#eaeef2}
+</style></head><body>
+<header><h1>Shipwreck hunter</h1><p>Runs on this PC only. Wrecks are protected: look, don't touch.</p>
+<div role="tablist" aria-label="Sections">
+<button role="tab" id="t-hunt" aria-controls="p-hunt" aria-selected="true">New Hunt</button>
+<button role="tab" id="t-res" aria-controls="p-res" aria-selected="false" tabindex="-1">Results &amp; Training</button>
+<button role="tab" id="t-store" aria-controls="p-store" aria-selected="false" tabindex="-1">Storage</button>
+</div></header>
+<main>
+<section role="tabpanel" id="p-hunt" aria-labelledby="t-hunt">
+<div class="grid"><div>{FLORIDA}<p class="hint" style="margin:4px 0">Click the map to pick the middle of the hunt
+(rough outline: type exact numbers on the right).</p></div>
+<form id="hunt"><fieldset><legend>Where</legend>
+<label>Latitude <input type="number" id="lat" step="0.000001" min="24" max="31.5" required></label>
+<label>Longitude <input type="number" id="lon" step="0.000001" min="-88" max="-79" required></label>
+<label>Radius (meters) <input type="number" id="radius" value="5000" min="100" max="100000" required></label>
+<label>Place name (for newspapers) <input type="text" id="place" maxlength="60" placeholder="Cedar Key"></label>
+</fieldset><fieldset><legend>What to run</legend>
+<label><input type="checkbox" id="dry_run" checked> Dry Run Preview</label>
+<p class="hint">Only lists what it would download. Untick to really download and hunt.</p>
+<label><input type="checkbox" id="sonar" checked> NOAA Sonar</label>
+<p class="hint">NOAA multibeam + sonar surveys in the circle: download, hunt, fact-check, rebuild the page (hunt.py).</p>
+<label><input type="checkbox" id="lidar"> Shallow LiDAR</label>
+<p class="hint">Shallow maps for the circle: Army Corps channel surveys and NOAA BlueTopo (fetch_maps). Hunting them
+is still a by-hand step (README).</p>
+<label><input type="checkbox" id="newspapers"> Old Newspapers</label>
+<p class="hint">Library of Congress newspapers 1850-1930 for the place name above (find_history).</p>
+<label><input type="checkbox" id="grade"> AI Card Grader</label>
+<p class="hint">LM Studio grades the report cards (must be running, with a vision model).</p>
+</fieldset><button type="submit" class="go" id="run">Run Hunt</button></form></div>
+<h2>Live output</h2><pre id="log" aria-live="polite" tabindex="0">Nothing running yet.</pre>
+</section>
+<section role="tabpanel" id="p-res" aria-labelledby="t-res" hidden>
+<p><button type="button" class="go" id="retrain">Retrain Learner</button>
+Learns from your Boat / Not labels, then rebuilds the page below. "Maybe" is saved but skipped.</p>
+<pre id="rlog" aria-live="polite" tabindex="0" style="height:140px" hidden></pre>
+<iframe id="page" title="Results page" src="/results/index.html"></iframe>
+</section>
+<section role="tabpanel" id="p-store" aria-labelledby="t-store" hidden>
+<p>Raw maps (.bag/.tif) are the big files. Clearing them is only offered for NOAA survey folders that found
+nothing; reference, H13283, H13284 and any favorite or shortlist survey are kept. <code>run_batch</code> can
+download a cleared survey again.</p>
+<p><button type="button" id="refresh">Refresh</button> <span id="total"></span></p>
+<div class="wrap"><table><thead><tr><th scope="col">Folder</th><th scope="col">Size</th><th scope="col">Raw maps</th>
+<th scope="col">Hits</th><th scope="col">Clear raw maps</th></tr></thead><tbody id="store"></tbody></table></div>
+</section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const post = async (path, body) => {
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json", "X-Hunter": "1"},
+    body: JSON.stringify(body || {})});
+  const out = await r.json();
+  if (!r.ok) throw new Error(out.error || r.status);
+  return out;
+};
+// tabs
+const tabs = ["t-hunt", "t-res", "t-store"].map($);
+function pick(t) {
+  for (const o of tabs) {
+    const on = o === t;
+    o.setAttribute("aria-selected", String(on)); o.tabIndex = on ? 0 : -1;
+    $(o.getAttribute("aria-controls")).hidden = !on;
+  }
+  if (t.id === "t-store") loadStorage();
+}
+tabs.forEach((t, i) => {
+  t.addEventListener("click", () => pick(t));
+  t.addEventListener("keydown", e => {
+    const d = {ArrowRight: 1, ArrowLeft: -1}[e.key];
+    if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; pick(n); n.focus(); }
+  });
+});
+// map: same projection as make_index.py (x = (lon + 88) * 88.7, y = (31.1 - lat) * 100)
+const svg = $("map"), ns = "http://www.w3.org/2000/svg";
+const mark = document.createElementNS(ns, "circle");
+mark.setAttribute("r", "7"); mark.setAttribute("fill", "#cf222e"); mark.setAttribute("stroke", "#fff");
+mark.setAttribute("stroke-width", "2"); mark.style.display = "none"; svg.append(mark);
+function place(lat, lon) {
+  if (!isFinite(lat) || !isFinite(lon)) { mark.style.display = "none"; return; }
+  mark.setAttribute("cx", ((lon + 88) * 88.7).toFixed(1)); mark.setAttribute("cy", ((31.1 - lat) * 100).toFixed(1));
+  mark.style.display = "";
+}
+svg.addEventListener("click", e => {
+  const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+  const s = p.matrixTransform(svg.getScreenCTM().inverse());
+  $("lat").value = (31.1 - s.y / 100).toFixed(4); $("lon").value = (s.x / 88.7 - 88).toFixed(4);
+  place(+$("lat").value, +$("lon").value);
+});
+for (const id of ["lat", "lon"]) $(id).addEventListener("input", () => place(+$("lat").value, +$("lon").value));
+// jobs
+async function follow(job, log, done) {
+  log.hidden = false; log.textContent = "";
+  let from = 0;
+  for (;;) {
+    let s;
+    try { s = await (await fetch(`/api/job?id=${job}&from=${from}`)).json(); }
+    catch (e) { log.textContent += "\nLost touch with the app: is it still running?"; return; }
+    if (s.lines.length) { log.textContent += s.lines.join("\n") + "\n"; log.scrollTop = log.scrollHeight; }
+    from = s.next;
+    if (s.done) { log.textContent += s.code ? "\nFinished with a problem (see above)." : "\nDone."; done && done(s.code); return; }
+    await new Promise(r => setTimeout(r, 1000));
+  }
+}
+$("hunt").addEventListener("submit", async e => {
+  e.preventDefault();
+  const o = {lat: $("lat").value, lon: $("lon").value, radius: $("radius").value, place: $("place").value};
+  for (const k of ["dry_run", "sonar", "lidar", "newspapers", "grade"]) o[k] = $(k).checked;
+  $("run").disabled = true;
+  try { await follow((await post("/api/hunt", o)).job, $("log")); }
+  catch (err) { $("log").textContent = "Can't start: " + err.message; }
+  $("run").disabled = false;
+});
+$("retrain").addEventListener("click", async () => {
+  $("retrain").disabled = true;
+  try { await follow((await post("/api/retrain")).job, $("rlog"), () => $("page").contentWindow.location.reload()); }
+  catch (err) { $("rlog").hidden = false; $("rlog").textContent = "Can't start: " + err.message; }
+  $("retrain").disabled = false;
+});
+// storage
+const size = b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : (b / 1e6).toFixed(1) + " MB";
+async function loadStorage() {
+  const body = $("store");
+  let list;
+  try { list = await (await fetch("/api/storage")).json(); }
+  catch (e) { $("total").textContent = "Couldn't read data\\: " + e.message; return; }
+  body.replaceChildren();
+  $("total").textContent = "data\\ holds " + size(list.reduce((a, r) => a + r.bytes, 0)) + " in all.";
+  for (const r of list) {
+    const tr = document.createElement("tr");
+    for (const v of [r.folder, size(r.bytes), size(r.raw_bytes), r.hits == null ? "-" : r.hits]) {
+      const td = document.createElement("td"); td.textContent = v; tr.append(td);
+    }
+    const td = document.createElement("td");
+    if (r.can_clear) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "danger"; b.textContent = "Clear " + size(r.raw_bytes);
+      b.addEventListener("click", async () => {
+        if (!confirm(`Delete the raw .bag/.tif maps in data\\${r.folder} (${size(r.raw_bytes)})? This can't be undone ` +
+                     "here, but run_batch can download them again. PDFs and pins stay.")) return;
+        try { const out = await post("/api/storage/clear", {folder: r.folder}); alert("Freed " + size(out.freed)); }
+        catch (err) { alert("Couldn't clear it: " + err.message); }
+        loadStorage();
+      });
+      td.append(b);
+    } else td.textContent = "kept: " + r.why;
+    tr.append(td); body.append(tr);
+  }
+}
+$("refresh").addEventListener("click", loadStorage);
+</script></body></html>

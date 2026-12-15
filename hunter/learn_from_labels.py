@@ -8,7 +8,7 @@ You look at report cards and write your call in results\\labels.csv (private):
 
 A row that is not one of your hits (a charted wreck the hunt skipped, say) can still teach it, if it carries its
 own length_m, width_m, bump_height_m, depth_m and drop_sides (use a pass name no hit has, like "chart").
-("boat" = looks like a hull or wreck, "not" = rock, reef, sand wave, noise). This fits a tiny model (logistic
+("boat" = looks like a hull or wreck, "not" = rock, reef, sand wave, noise; "maybe" rows are skipped). This fits a tiny model (logistic
 regression: it learns how much each measurement pushes a bump toward "boat") on the shape numbers check_hits.py
 already has (length, width, length/width, height, depth, how many sides drop off, steepness = height/width,
 and hull shape = how close length/width is to a 3x-long hull), then gives EVERY hit an
@@ -69,10 +69,11 @@ def load_labels(path):
     if missing:
         sys.exit(f"{path} needs the columns survey, pass, rank, label (missing: {', '.join(sorted(missing))}).")
     labels["label"] = labels.label.astype(str).str.strip().str.lower()
-    bad = labels[~labels.label.isin(["boat", "not"])]
+    bad = labels[~labels.label.isin(["boat", "not", "maybe"])]
     if len(bad):
-        sys.exit(f"{path} row {bad.index[0] + 2}: label must be 'boat' or 'not', not '{bad.label.iloc[0]}'.")
-    return labels.drop_duplicates(KEY, keep="last")
+        sys.exit(f"{path} row {bad.index[0] + 2}: label must be 'boat', 'not' or 'maybe', not '{bad.label.iloc[0]}'.")
+    labels = labels.drop_duplicates(KEY, keep="last")
+    return labels[labels.label != "maybe"]  # "maybe" is saved for you to come back to; it can't teach yet
 
 
 def run(hits_csv="results/master_hits_checked.csv", labels_csv="results/labels.csv", out="results/label_scores.csv"):
