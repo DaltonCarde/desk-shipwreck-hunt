@@ -131,6 +131,7 @@ def build(hits_csv=RESULTS / "master_hits_checked.csv", out=RESULTS / "index.htm
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shipwreck hunt results</title>
+<link rel="icon" type="image/svg+xml" href="../docs/brand/favicon.svg">
 <meta name="claude:search" content="A hobby shipwreck hunt across Florida seafloor maps. Shows the top mystery spots with close-up report cards of depth maps and sonar pictures, a searchable table of every hit, and a command cheat sheet. Like a treasure-hunt logbook.">
 <style>
 body{{font:16px/1.5 system-ui,sans-serif;margin:0;color:#1b2430;background:#f6f8fa}}

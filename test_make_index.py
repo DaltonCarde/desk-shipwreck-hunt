@@ -19,6 +19,7 @@ with tempfile.TemporaryDirectory() as d:
     out, n = build(hits, Path(d) / "index.html")
     page = out.read_text(encoding="utf-8")
     assert n == 4
+    assert '<link rel="icon" type="image/svg+xml" href="../docs/brand/favicon.svg">' in page, "tab icon"
     auto = page[page.index('id="auto"'):page.index('id="hits"')]
     assert "H3 #3" in auto and "H1 #1" in auto and "H2 #2" not in auto and "P1 #1 (" not in auto, auto
     assert auto.index("H3 #3") < auto.index("H1 #1"), "highest boat score first"
