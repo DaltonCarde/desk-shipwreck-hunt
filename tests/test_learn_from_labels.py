@@ -27,6 +27,14 @@ with tempfile.TemporaryDirectory() as d:
     assert (unseen.ml_score[boat[20:]] > 70).all() and (unseen.ml_score[~boat[20:]] < 30).all(), unseen
     assert list(pd.read_csv(d / "scores.csv").columns) == ["survey", "pass", "rank", "lat", "lon", "ml_score"]
 
+    # charted wrecks the hunt skipped: not hits, but they bring their own shape numbers, so they still count
+    rocks = labeled[labeled.label == "not"].iloc[:5]
+    charted = pd.DataFrame({"survey": "H99991", "pass": "chart", "rank": range(1, 6), "label": "boat",
+                            "length_m": 40, "width_m": 10, "bump_height_m": 2.5, "depth_m": 20, "drop_sides": 4})
+    pd.concat([rocks, charted]).to_csv(d / "charted.csv", index=False)
+    t2, _ = learn_from_labels.run(d / "hits.csv", d / "charted.csv", d / "x.csv")
+    assert t2.ml_score[boat].mean() > t2.ml_score[~boat].mean() + 30, "5 charted boats + 5 rocks must still teach it"
+
     labeled.iloc[:6].to_csv(d / "few.csv", index=False)
     try:
         learn_from_labels.run(d / "hits.csv", d / "few.csv", d / "x.csv")

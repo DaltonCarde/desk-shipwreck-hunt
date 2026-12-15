@@ -6,6 +6,8 @@ You look at report cards and write your call in results\\labels.csv (private):
   H13177,0.5 m,1,boat
   H13284,0.5 m,4,not
 
+A row that is not one of your hits (a charted wreck the hunt skipped, say) can still teach it, if it carries its
+own length_m, width_m, bump_height_m, depth_m and drop_sides (use a pass name no hit has, like "chart").
 ("boat" = looks like a hull or wreck, "not" = rock, reef, sand wave, noise). This fits a tiny model (logistic
 regression: it learns how much each measurement pushes a bump toward "boat") on the shape numbers check_hits.py
 already has (length, width, length/width, height, depth, how many sides drop off), then gives EVERY hit an
@@ -81,6 +83,10 @@ def run(hits_csv="results/master_hits_checked.csv", labels_csv="results/labels.c
             print(f"NOTE: {int(moved.sum())} label(s) now point at a different spot (the survey was hunted again "
                   "and ranks changed) and were left out.")
         known = known[~moved]
+    own = [c for c in FEATURES if c != "aspect"]
+    if set(own) <= set(labels.columns):  # rows with their own shape numbers don't need to be hits
+        is_hit = labels.set_index(KEY).index.isin(hits.set_index(KEY).index)
+        known = pd.concat([known, labels[~is_hit].dropna(subset=own)], ignore_index=True)
     if len(known) < len(labels):
         print(f"NOTE: {len(labels) - len(known)} label(s) match no hit in {hits_csv} and were left out.")
     y = (known.label == "boat").to_numpy(float)

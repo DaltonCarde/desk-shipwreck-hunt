@@ -518,6 +518,8 @@ Look at report cards and write your call in `results\labels.csv` (see
 .\.venv\Scripts\python.exe -m hunter.learn_from_labels
 ```
 
+A charted wreck that isn't one of your hits can still be a lesson: give it the pass name `chart` and its own `length_m`, `width_m`, `bump_height_m`, `depth_m` and `drop_sides` (see the last example row).
+
 It learns which shapes (length, width, height, depth) look like boats **to you**, tells you how often it guessed
 your hidden labels right, and gives every hit an `ml_score` from 0 to 100 on the results page. It uses only
 the shape numbers for now. A picture model on the graphics card would need a few hundred labels first.

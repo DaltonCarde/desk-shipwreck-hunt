@@ -1,3 +1,4 @@
-survey,pass,rank,lat,lon,label
-H13177,0.5 m,1,27.538056,-82.869908,boat
-H99990,0.5 m,4,,,not
+survey,pass,rank,lat,lon,label,name,length_m,width_m,bump_height_m,depth_m,drop_sides
+H13177,0.5 m,1,27.538056,-82.869908,boat,,,,,,
+H99990,0.5 m,4,,,not,,,,,,
+H13177,chart,1,27.538082,-82.869977,boat,DtoN1 charted wreck (not a hit: brings its own numbers),30,13,3.23,9.1,3
