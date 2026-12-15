@@ -15,8 +15,8 @@ import rasterio.warp
 from rasterio.transform import from_origin
 from shapely.geometry import Point
 
-from depth_io import depth_open_options, fill_seams
-from find_bumps import find_bumps, run
+from hunter.depth_io import depth_open_options, fill_seams
+from hunter.find_bumps import find_bumps, run
 
 PX = 2.0  # meters per pixel
 X0, Y0 = 330_000, 3_055_000  # a spot off Tampa Bay, in UTM zone 17N meters
@@ -89,7 +89,7 @@ def make_ledge_and_twin(folder):
 def real_object_found(depth, lat, lon, half_deg=0.003, meters=15):
     """Does find_bumps (default checks, 0.5 m) keep a hit on a known real object? Reads only a small box."""
     from rasterio.warp import transform as warp
-    from find_bumps import find_bumps, load_depth, pixel_size_m
+    from hunter.find_bumps import find_bumps, load_depth, pixel_size_m
     elev, info = load_depth(depth, (lon - half_deg, lat - half_deg, lon + half_deg, lat + half_deg))
     px = pixel_size_m(info, elev)
     hits = find_bumps(elev, px, 60, 0.5, 5)
@@ -230,8 +230,8 @@ if __name__ == "__main__":
         print("LiDAR check OK: hunted the hull, hid the beach house, filled the crack, refused feet")
 
     # the same LiDAR map laid out in DEGREES (like NOAA's S3 tiles): shown in UTM meters, hunted only with --box
-    import depth_io
-    from inspect_bump import crop
+    from hunter import depth_io
+    from hunter.inspect_bump import crop
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         lon0, lat0, step = -80.30, 27.47, 9e-6                      # ~0.9 m x 1.0 m squares near Fort Pierce

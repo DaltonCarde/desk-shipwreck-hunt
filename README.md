@@ -5,7 +5,7 @@
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
 ![No API keys](https://img.shields.io/badge/API%20keys-none%20needed-brightgreen)
-![Self-tests: 9](https://img.shields.io/badge/self--tests-9%20offline-brightgreen)
+[![tests](https://github.com/DaltonCarde/desk-shipwreck-hunt/actions/workflows/tests.yml/badge.svg)](https://github.com/DaltonCarde/desk-shipwreck-hunt/actions/workflows/tests.yml)
 
 NOAA ships have already mapped huge parts of the seafloor with sonar. A sunken boat shows up as a small,
 sharp bump on those maps, and as a bright echo with a dark shadow on sonar pictures. NOAA also keeps lists of
@@ -38,6 +38,7 @@ Everything here is free: no paid accounts, no API keys, no cloud. It runs on an 
 - [Quick start](#-quick-start)
 - [Your first hunt: Tampa Bay](#-your-first-hunt-tampa-bay)
 - [More ways to hunt](#-more-ways-to-hunt)
+- [What it's good for](#-what-its-good-for)
 - [Is it a boat?](#-is-it-a-boat-or-just-a-rock-coral-or-sand)
 - [Known limits](#-known-limits-help-welcome)
 - [Be a good wreck hunter](#-be-a-good-wreck-hunter)
@@ -80,19 +81,44 @@ flowchart LR
 
 ## <img src="docs/icons/tools.svg" width="26" height="26" alt=""> What's in the box
 
-| Script | What it does |
-|--------|--------------|
+```text
+desk-shipwreck-hunt/
+├── hunt.py              ← start here: one command does the whole hunt
+├── hunter/              ← the tools (run any of them with: python -m hunter.<name>)
+│   ├── run_batch.py         download + hunt whole surveys
+│   ├── find_bumps.py        find boat-sized bumps on a depth map
+│   ├── check_hits.py        fact-check every hit, add boat_score
+│   ├── make_index.py        build the results page
+│   └── ...                  11 more tools (table below)
+├── tests/               ← offline self-tests + run_all.py
+├── examples/            ← starter files for history clues and labels
+├── docs/                ← pictures for this page
+├── .github/workflows/   ← GitHub runs the tests on every push
+├── requirements.txt     ← the Python packages, pinned
+├── data/                ← (made when you hunt, never uploaded)
+└── results/             ← (made when you hunt, never uploaded: your treasure map)
+```
+
+| Tool | What it does |
+|------|--------------|
 | `hunt.py` | **One command:** finds NOAA surveys in a circle, hunts them, fact-checks, and rebuilds the results page |
-| `run_batch.py` | Downloads and hunts whole surveys by name (`H13287 H13283 ...`) |
-| `find_bumps.py` | Finds boat-sized bumps on one depth map and skips known wrecks |
-| `find_sonar_targets.py` | Finds bright-echo + dark-shadow pairs on sonar pictures |
-| `inspect_bump.py` | Draws a close-up report card of one spot |
-| `check_hits.py` | Fact-checks every hit against chart pins, reefs and old wreck records; adds `boat_score` |
-| `make_index.py` | Builds `results\index.html`: favorites, top hits, a searchable table and a command cheat sheet |
-| `find_mag_anomalies.py` | Finds iron "spikes" in free magnetometer ship lines |
-| `grade_cards.py` | Optional: a local AI on your own PC gives each report card a second opinion |
-| `depth_io.py` | Shared helper that opens every kind of depth map |
-| `test_*.py` | Nine quick offline self-tests with fake seafloors (no downloads) |
+| `hunter/run_batch.py` | Downloads and hunts whole surveys by name (`H13287 H13283 ...`) |
+| `hunter/find_bumps.py` | Finds boat-sized bumps on one depth map and skips known wrecks |
+| `hunter/find_sonar_targets.py` | Finds bright-echo + dark-shadow pairs on sonar pictures |
+| `hunter/inspect_bump.py` | Draws a close-up report card of one spot |
+| `hunter/check_hits.py` | Fact-checks every hit against chart pins, reefs and old wreck records; adds `boat_score` |
+| `hunter/make_index.py` | Builds `results\index.html`: favorites, top hits, a searchable table and a command cheat sheet |
+| `hunter/find_mag_anomalies.py` | Finds iron "spikes" in free magnetometer ship lines |
+| `hunter/grade_cards.py` | Optional: a local AI on your own PC gives each report card a second opinion |
+| `hunter/fetch_maps.py` | Downloads more free seafloor maps: NOAA **BlueTopo** and Army Corps **eHydro** channel surveys |
+| `hunter/repeat_check.py` | **Same spot, different years:** is each hit still there in the other maps? |
+| `hunter/satellite_check.py` | Looks at free **Sentinel-2** satellite pictures over shallow hits |
+| `hunter/find_history.py` | Searches old Florida **newspapers** (Library of Congress) for wreck stories |
+| `hunter/learn_from_labels.py` | Learns from your own "boat" / "not" calls and scores every hit |
+| `hunter/depth_io.py` | Shared helper that opens every kind of depth map |
+
+Every tool has a help page: `.\.venv\Scripts\python.exe -m hunter.find_bumps --help`.
+Always run them from the project folder, so they find `data\` and `results\`.
 
 ---
 
@@ -117,10 +143,10 @@ py -3.12 -m venv .venv
 **3. Check that everything works** with a fake seafloor (no downloads needed):
 
 ```powershell
-.\.venv\Scripts\python.exe test_find_bumps.py
+.\.venv\Scripts\python.exe tests\run_all.py find_bumps
 ```
 
-If you see **SELF-TEST PASSED**, you're ready.
+If it says **1 of 1 tests passed**, you're ready.
 
 **4. See which NOAA surveys cover a spot** (this example circle is around a known, charted wreck):
 
@@ -130,6 +156,20 @@ If you see **SELF-TEST PASSED**, you're ready.
 
 Leave out `--dry-run` to really hunt: it downloads the maps, hunts them, fact-checks every hit, makes report
 cards and rebuilds `results\index.html`. Add `--grade` to let a local AI grade the cards.
+
+**5. Use one tool on its own,** for example hunt a single survey, then fact-check and rebuild the page:
+
+```powershell
+.\.venv\Scripts\python.exe -m hunter.run_batch H13177
+```
+
+```powershell
+.\.venv\Scripts\python.exe -m hunter.check_hits
+```
+
+```powershell
+.\.venv\Scripts\python.exe -m hunter.make_index
+```
 
 > [!NOTE]
 > Python 3.12 is used on purpose. Newer versions can be too new for some of the map tools.
@@ -229,7 +269,7 @@ In December 2026 that gave **1** dangerous wreck, **14** obstruction pins and **
 One long line:
 
 ```powershell
-.\.venv\Scripts\python.exe find_bumps.py data\H13177_MB_1m_MLLW_1of2.bag data\wrecks\wrecks.geojson data\wrecks\obstruction_points.geojson data\wrecks\obstruction_areas.geojson --box -82.90 27.57 -82.85 27.62
+.\.venv\Scripts\python.exe -m hunter.find_bumps data\H13177_MB_1m_MLLW_1of2.bag data\wrecks\wrecks.geojson data\wrecks\obstruction_points.geojson data\wrecks\obstruction_areas.geojson --box -82.90 27.57 -82.85 27.62
 ```
 
 `--box` (west, south, east, north) tells the script to look only inside your patch. The whole survey is
@@ -282,14 +322,14 @@ arrow, a scale bar and the object's measured size) and, optionally, the **sonar 
 Bump #3 from your list:
 
 ```powershell
-.\.venv\Scripts\python.exe inspect_bump.py data\H13177_MB_1m_MLLW_1of2.bag --csv results\mystery_bumps.csv --rank 3
+.\.venv\Scripts\python.exe -m hunter.inspect_bump data\H13177_MB_1m_MLLW_1of2.bag --csv results\mystery_bumps.csv --rank 3
 ```
 
 Any spot by latitude and longitude (**latitude first**), with a sonar picture and a known wreck underneath
 for comparison:
 
 ```powershell
-.\.venv\Scripts\python.exe inspect_bump.py data\H13177_MB_50cm_MLLW_2of2.bag --sidescan data\sidescan\H13177_SSSAB_1m_455kHz_1of2.tiff --at 27.538056 -82.869908 --name "#124" --compare 27.538082 -82.869977 --compare-name "DtoN1 (known wreck)"
+.\.venv\Scripts\python.exe -m hunter.inspect_bump data\H13177_MB_50cm_MLLW_2of2.bag --sidescan data\sidescan\H13177_SSSAB_1m_455kHz_1of2.tiff --at 27.538056 -82.869908 --name "#124" --compare 27.538082 -82.869977 --compare-name "DtoN1 (known wreck)"
 ```
 
 The card is saved as `results\inspect_<name>.png`. Use `--width 150` to zoom out, and `--res 1` or
@@ -319,7 +359,7 @@ and hunt the `.tif` instead.
 ### Hunt many surveys at once
 
 ```powershell
-.\.venv\Scripts\python.exe run_batch.py H13287 H13283
+.\.venv\Scripts\python.exe -m hunter.run_batch H13287 H13283
 ```
 
 For each survey it:
@@ -339,12 +379,14 @@ For each survey it:
 ### Sonar pictures: echo + shadow
 
 ```powershell
-.\.venv\Scripts\python.exe find_sonar_targets.py data\sidescan\H13177_SSSAB_1m_455kHz_1of2.tiff --center 27.538056 -82.869908 --size 4000
+.\.venv\Scripts\python.exe -m hunter.find_sonar_targets data\sidescan\H13177_SSSAB_1m_455kHz_1of2.tiff --center 27.538056 -82.869908 --size 4000
 ```
 
 It looks in a square box of a side-scan or backscatter picture for a **bright echo touching a dark shadow**,
 8-120 m long. Targets with a **hard shadow** (darker than 95% of the seafloor within 150 m) are listed first,
-because that's what a real object does: it blocks the sound. Results go to `sonar_targets.csv`.
+because that's what a real object does: it blocks the sound. Targets sitting on a **seam** (the straight line
+where two sonar strips of different brightness were glued together) are flagged `on_seam` and listed last.
+Results go to `sonar_targets.csv`.
 
 - Leave out `--center` to sweep the whole picture in tiles.
 - Add `--depth <BAG>` to see how much of each target the depth map covers.
@@ -353,11 +395,11 @@ because that's what a real object does: it blocks the sound. Results go to `sona
 ### Fact-check and the results page
 
 ```powershell
-.\.venv\Scripts\python.exe check_hits.py
+.\.venv\Scripts\python.exe -m hunter.check_hits
 ```
 
 ```powershell
-.\.venv\Scripts\python.exe make_index.py
+.\.venv\Scripts\python.exe -m hunter.make_index
 ```
 
 `check_hits.py` looks 1 km around every hit in `results\master_hits.csv` for chart pins, FWC artificial reefs
@@ -392,7 +434,7 @@ shallow seafloor, usually with 1 m squares.
 - **USGS CoNED topobathy models:** https://www.usgs.gov/special-topics/coastal-national-elevation-database-applications-project
 
 ```powershell
-.\.venv\Scripts\python.exe find_bumps.py data\lidar\egmont_topobathy.tif data\wrecks\wrecks.geojson data\wrecks\obstruction_points.geojson --min-height 0.5 --min-length 6 --max-length 60 --max-width 25 --edge-buffer 12 --min-drop-sides 3 --merge-dist 25 --out results\lidar_egmont
+.\.venv\Scripts\python.exe -m hunter.find_bumps data\lidar\egmont_topobathy.tif data\wrecks\wrecks.geojson data\wrecks\obstruction_points.geojson --min-height 0.5 --min-length 6 --max-length 60 --max-width 25 --edge-buffer 12 --min-drop-sides 3 --merge-dist 25 --out results\lidar_egmont
 ```
 
 The hunter automatically hides everything above 0 m (beach, dunes, docks), fills thin cracks between laser
@@ -408,19 +450,103 @@ about 20-50 m (a whole steel ship: a few hundred meters). NCEI gives ship lines 
 1. Request a survey at the [NCEI trackline page](https://www.ngdc.noaa.gov/trackline/request/?surveyIds=BOEM-2015-L1)
    (this example is a 2015 sand survey along Florida's Atlantic coast with 420,913 readings). The data is emailed to you.
 2. Unzip it and put the `.m77t` files in `data\mag\`.
-3. Run `.\.venv\Scripts\python.exe find_mag_anomalies.py`. Spikes go to `results\mag_anomalies.csv`, each with
+3. Run `.\.venv\Scripts\python.exe -m hunter.find_mag_anomalies`. Spikes go to `results\mag_anomalies.csv`, each with
    the nearest depth hit and sonar target.
+
+### More seafloor maps: BlueTopo and eHydro
+
+```powershell
+.\.venv\Scripts\python.exe -m hunter.fetch_maps ehydro --lat 27.76 --lon -82.62 --radius 1500 --dry-run
+```
+
+```powershell
+.\.venv\Scripts\python.exe -m hunter.fetch_maps bluetopo --lat 27.538056 --lon -82.869908 --radius 2000 --dry-run
+```
+
+- **eHydro** is the Army Corps of Engineers' channel and inlet surveys. They're re-measured every year or two,
+  so you get the **same spot across many years**. Each survey is turned into a depth map in meters in
+  `data\ehydro\`. Zips can be big (some are over 200 MB), so look at the `--dry-run` list first.
+- **BlueTopo** is NOAA's newest seafloor map, blended from many surveys. Tiles land in `data\bluetopo\`
+  and fill gaps between surveys.
+- Leave out `--dry-run` to download. Then hunt the new maps with `find_bumps.py` like any other.
+
+### Same spot, different years
+
+```powershell
+.\.venv\Scripts\python.exe -m hunter.repeat_check
+```
+
+Sand moves, wrecks don't. For every hit, this measures the bump in **every** depth map on your PC that covers
+it. A *look* is one NOAA survey, or one year of LiDAR or eHydro. A hit seen in **2 or more separate looks**
+(`looks_seen`) is a much better bet. BlueTopo never counts as a new look, because it's a blend that often
+includes the survey that found the hit.
+
+### Satellite check for shallow water
+
+```powershell
+.\.venv\Scripts\python.exe -m hunter.satellite_check --lat 27.538056 --lon -82.869908
+```
+
+In clear, shallow water (the Keys, parts of the Gulf, under about 10-15 m) a big wreck can show from space as a
+dark shape. This picks the clearest free **Sentinel-2** days, reads only a small box around the spot, and makes
+a card with one picture per day. Add `--hits results\master_hits_checked.csv --max-depth 15` to check every
+shallow hit. Pixels are 10 m, so only big wrecks show, and murky water hides everything. The free catalog only
+gets each spot rounded to about 1 km, and the picture server only sees which ~10 km block is read.
+
+### History clues: old newspapers and wreck reports
+
+```powershell
+.\.venv\Scripts\python.exe -m hunter.find_history --place "Cedar Key" --max 20
+```
+
+Searches old Florida newspapers (1850-1930) in the Library of Congress for the place plus words like *wreck*,
+*sunk* or *foundered*, and lists each page with a snippet and a link. Read the good ones, guess where the ship
+went down and how rough that guess is, and add a row to `data\reference\history_clues.csv` (copy
+[`examples/history_clues_example.csv`](examples/history_clues_example.csv)). Other good sources for that file:
+US Life-Saving Service yearly reports (1876-1914, free on HathiTrust), old NOAA charts, and fishermen's
+net-snag ("hang") lists.
+
+Then `check_hits.py` adds a `history_hint` to every hit inside a clue's circle. It's a hint only: it never makes
+a hit "known" and never changes `boat_score`.
+
+### Teach it your eye: learn from labels
+
+Look at report cards and write your call in `results\labels.csv` (see
+[`examples/labels_example.csv`](examples/labels_example.csv)): `boat` or `not`. With at least 5 of each:
+
+```powershell
+.\.venv\Scripts\python.exe -m hunter.learn_from_labels
+```
+
+It learns which shapes (length, width, height, depth) look like boats **to you**, tells you how often it guessed
+your hidden labels right, and gives every hit an `ml_score` from 0 to 100 on the results page. It uses only
+the shape numbers for now. A picture model on the graphics card would need a few hundred labels first.
 
 ### A local AI second opinion (optional)
 
 1. Install [LM Studio](https://lmstudio.ai) and download a **vision** model (one that can see pictures, like
    Qwen2.5-VL 7B or Gemma 3 4B).
 2. Load it and press **Developer → Start Server**.
-3. Run `.\.venv\Scripts\python.exe grade_cards.py`, then `make_index.py`.
+3. Run `.\.venv\Scripts\python.exe -m hunter.grade_cards`, then `make_index.py`.
 
 Each card gets **Likely Hull**, **Man-Made Object**, **Coral/Rock** or **Sand/Noise**, plus a one-sentence
 reason. Everything stays on your PC: the grader only talks to `localhost`. It's a second opinion, so always
 look at the card yourself.
+
+---
+
+<a name="-what-its-good-for"></a>
+
+## <img src="docs/icons/compass.svg" width="26" height="26" alt=""> What it's good for
+
+- **Reporting hazards.** An uncharted wreck can hit a boat. Anyone can report one to NOAA, which is how the
+  answer-key wreck **H13177 DtoN1** got onto the charts in 2018.
+- **Helping archaeologists.** Nobody can dive the whole seafloor. A short list of likely spots helps
+  researchers decide where to look.
+- **After hurricanes.** Comparing maps from before and after a storm can find sunken boats that leak fuel or
+  block channels.
+- **Checking artificial reefs.** Are the reefs where the list says, and still standing?
+- **Learning.** Maps, sonar, satellites, history and code, all with real public data.
 
 ---
 
@@ -456,16 +582,19 @@ The first panel uses NOAA survey H13177. The other two show simulated terrain at
 
 ## <img src="docs/icons/limits.svg" width="26" height="26" alt=""> Known limits (help welcome)
 
-- **Stitched sonar mosaics.** Where sonar strips were glued together, the sharp light/dark triangles at the
-  seams can look like an echo + shadow. Hard-shadow targets are listed first, which helps on clean pictures,
-  but on noisy mosaics seams can still have black corners. Always look at the cards.
+- **Stitched sonar mosaics.** Where sonar strips were glued together, the light/dark step can look like an
+  echo + shadow. The seam check catches most of these (on the Pensacola test boxes, seams in the top 10 went
+  from 7 to 0), but seam corners and junctions still slip through, and a real wreck lying right along a seam
+  could be flagged. Always look at the cards.
 - **Magnetometer files.** `find_mag_anomalies.py` has only been tested on made-up lines so far.
 - **AI grades** are a second opinion. The model sometimes describes things that aren't on the card.
 - **Memory.** Made for a PC with about 1 GB free: big maps are scanned in tiles, and big degree-based LiDAR
   maps need `--box`.
 - **Windows first.** Commands are written for PowerShell. The Python itself is plain and should run elsewhere.
-- **Next big idea:** once enough bumps have been labeled "boat" or "not boat" by eye, a small AI model could
-  learn the shape of a hull and rank bumps better than height alone.
+- **Different zero levels.** BlueTopo uses NAVD88, while NOAA surveys and eHydro use MLLW (low tide). Bump
+  heights are fine, but depths from different sources can differ by about half a meter.
+- **Next big idea:** a picture model that learns hulls from the report cards themselves, once a few hundred
+  labels exist.
 
 ---
 
@@ -486,13 +615,13 @@ The first panel uses NOAA survey H13177. The other two show simulated terrain at
 
 ## <img src="docs/icons/contribute.svg" width="26" height="26" alt=""> Contributing
 
-Ideas, bug reports and fixes are welcome. Before sending a change, run all nine offline self-tests:
+Ideas, bug reports and fixes are welcome. Before sending a change, run all the offline self-tests:
 
 ```powershell
-foreach ($t in Get-ChildItem test_*.py) { .\.venv\Scripts\python.exe $t.Name }
+.\.venv\Scripts\python.exe tests\run_all.py
 ```
 
-Each one should end by saying it passed. Please never put real candidate coordinates in code, tests or examples:
+It should say every test passed. GitHub runs the same tests on every push. Please never put real candidate coordinates in code, tests or examples:
 use the public, charted wreck **H13177 DtoN1** (27.538056, -82.869908) instead.
 
 <a name="-license"></a>

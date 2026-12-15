@@ -1,5 +1,5 @@
 """Builds results\\index.html: one double-clickable page with the top candidates, a searchable hit table and a
-command cheat sheet. Rerun after new hunts: python make_index.py"""
+command cheat sheet. Rerun after new hunts: python -m hunter.make_index"""
 import csv
 import html
 import json
@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from check_hits import boat_gps
+from hunter.check_hits import boat_gps
 
 RESULTS = Path("results")
 
@@ -33,16 +33,21 @@ AUTO_TOP = 8  # how many top-scoring mystery hits get their own card
 
 COMMANDS = [
     ("Hunt a new survey (downloads it, hunts, fact-checks pins, makes cards)",
-     r".venv\Scripts\python.exe run_batch.py H13287"),
+     r".venv\Scripts\python.exe -m hunter.run_batch H13287"),
     ("Close-up report card of any spot, next to a known wreck",
-     r".venv\Scripts\python.exe inspect_bump.py data\H13283\H13283_MB_2m_MLLW_1of1.bag --at 29.329587 -84.917205"
+     r".venv\Scripts\python.exe -m hunter.inspect_bump data\H13283\H13283_MB_2m_MLLW_1of1.bag --at 29.329587 -84.917205"
      r" --name spot --width 120 --out results\spot.png"),
     ("Fact-check every hit (chart pins, FWC reefs, AWOIS, other surveys)",
-     r".venv\Scripts\python.exe check_hits.py"),
+     r".venv\Scripts\python.exe -m hunter.check_hits"),
     ("Look for sonar echoes + shadows in a 4 km box",
-     r".venv\Scripts\python.exe find_sonar_targets.py SIDESCAN.tif --center LAT LON --size 4000 --depth DEPTH.bag"),
-    ("Let the local vision AI grade every card (LM Studio server running)", r".venv\Scripts\python.exe grade_cards.py"),
-    ("Rebuild this page", r".venv\Scripts\python.exe make_index.py"),
+     r".venv\Scripts\python.exe -m hunter.find_sonar_targets SIDESCAN.tif --center LAT LON --size 4000 --depth DEPTH.bag"),
+    ("Let the local vision AI grade every card (LM Studio server running)", r".venv\Scripts\python.exe -m hunter.grade_cards"),
+    ("Same spot, different years: is each hit in the other maps too?", r".venv\Scripts\python.exe -m hunter.repeat_check"),
+    ("Score every hit from your own boat/not labels (results\\labels.csv)",
+     r".venv\Scripts\python.exe -m hunter.learn_from_labels"),
+    ("Satellite pictures of the shallow hits", r".venv\Scripts\python.exe -m hunter.satellite_check "
+     r"--hits results\master_hits_checked.csv --max-depth 15"),
+    ("Rebuild this page", r".venv\Scripts\python.exe -m hunter.make_index"),
 ]
 
 
@@ -83,6 +88,24 @@ def load_grades(path):
         return {r["card"]: f'{r["tag"]}: {r["reason"]}' for r in csv.DictReader(f)}
 
 
+EXTRAS = {"repeat_check.csv": ["looks_seen", "years_seen"], "label_scores.csv": ["ml_score"]}  # optional add-ons
+
+
+def add_extras(rows, folder):
+    """Copy columns from the optional add-on files (repeat_check.py, learn_from_labels.py) onto each hit row."""
+    for name, cols in EXTRAS.items():
+        path = Path(folder) / name
+        if not path.exists():
+            continue
+        with open(path, newline="", encoding="utf-8") as f:
+            extra = {(e["survey"], e["pass"], e["rank"]): e for e in csv.DictReader(f)}
+        for r in rows:
+            e = extra.get((r["survey"], r["pass"], r["rank"]), {})
+            if not (abs(num(e.get("lat")) - num(r["lat"])) <= 1e-5 and abs(num(e.get("lon")) - num(r["lon"])) <= 1e-5):
+                e = {}  # made before a re-hunt renumbered the hits (or has no spot): belongs to some other bump
+            r.update({c: e.get(c, "") for c in cols})
+
+
 def num(v):
     try:
         return float(v)
@@ -109,7 +132,10 @@ def auto_candidates(rows, n=AUTO_TOP, skip_m=50):
             name=f'{r["survey"]} #{r["rank"]} ({r["pass"]} pass), boat score {r.get("boat_score") or "?"}',
             lat=lat, lon=lon, depth=f'{r["depth_m"]} m to its top',
             size=f'{r["length_m"]} x {r["width_m"]} m, {r["bump_height_m"]} m tall',
-            note=(r.get("awois_hint") or "Nothing known within 1 km.") + ("" if card else
+            note=" ".join(filter(None, [r.get("awois_hint") or "Nothing known within 1 km.",
+                                        r.get("history_hint") and f'History clue: {r["history_hint"]}.',
+                                        num(r.get("looks_seen")) >= 2 and f'Seen in {r["looks_seen"]} separate looks.',
+                                        r.get("ml_score") and f'Your-labels score {r["ml_score"]}.'])) + ("" if card else
                   f' No report card yet: inspect_bump.py ... --at {lat} {lon}'),
             cards=[card] if card else []))
         if len(out) == n:
@@ -124,8 +150,10 @@ def build(hits_csv=RESULTS / "master_hits_checked.csv", out=RESULTS / "index.htm
     grades = load_grades(grades_csv)
     for r in rows:
         r["ai_grade"] = grades.get(rel(r.get("card")), "")
-    cols = ["boat_score", "ai_grade", "survey", "pass", "rank", "lat", "lon", "bump_height_m", "depth_m", "length_m", "width_m",
-            "nearest_known_m", "known_within_1km", "awois_hint"]
+    add_extras(rows, Path(hits_csv).parent)
+    cols = ["boat_score", "ml_score", "ai_grade", "looks_seen", "survey", "pass", "rank", "lat", "lon", "bump_height_m",
+            "depth_m", "length_m", "width_m", "nearest_known_m", "known_within_1km", "awois_hint", "history_hint",
+            "years_seen"]
     auto = auto_candidates(rows)
     data = json.dumps([[r.get(k, "") for k in cols] for r in rows]).replace("<", "\\u003c")  # can't close <script>
     head = "".join(f"<th scope=col>{html.escape(k)}</th>" for k in cols)

@@ -5,7 +5,7 @@ traces the real mapped outline, fetches chart pins + Florida's artificial reefs 
 100 m rim), hunts at 0.5 m (backup pass at 0.3 m for tight boat-sized blobs if nothing survives),
 draws a report card for up to 3 survivors, and adds every survivor to results\\master_hits.csv.
 
-    python run_batch.py H13287 H13283
+    python -m hunter.run_batch H13287 H13283
 """
 import argparse
 import json
@@ -28,10 +28,10 @@ from rasterio.windows import bounds as window_bounds
 from shapely.geometry import shape
 from shapely.ops import unary_union
 
-from depth_io import open_depth
-from find_bumps import merge_close
-from find_bumps import run as hunt
-from inspect_bump import inspect
+from hunter.depth_io import open_depth
+from hunter.find_bumps import merge_close
+from hunter.find_bumps import run as hunt
+from hunter.inspect_bump import inspect
 
 ARCHIVE = "https://data.ngdc.noaa.gov/platforms/ocean/nos/coast"
 ENC = "https://encdirect.noaa.gov/arcgis/rest/services/encdirect/enc_{}/MapServer/{}"

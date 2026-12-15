@@ -15,7 +15,7 @@ import rasterio
 from rasterio.transform import from_origin
 from shapely.geometry import Point
 
-import run_batch
+from hunter import run_batch
 from test_find_bumps import CRS, PX, X0, Y0, make_fake_data, near, to_lonlat
 
 

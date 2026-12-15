@@ -8,8 +8,8 @@ import numpy as np
 import pandas as pd
 import rasterio
 
-from find_bumps import run
-from inspect_bump import crop, inspect, measure, spot_from_csv
+from hunter.find_bumps import run
+from hunter.inspect_bump import crop, inspect, measure, spot_from_csv
 from test_find_bumps import CRS, make_fake_data, make_ridge_and_hull, near, to_lonlat
 
 if __name__ == "__main__":

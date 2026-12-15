@@ -9,7 +9,7 @@ environment variable and the model with --model (default: the first one LM Studi
 Grades are saved to results\\card_grades.csv; make_index.py then shows them on the page. An AI grade is a
 second opinion, not proof: always look at the card yourself.
 
-Usage:  python grade_cards.py [card.png ...] [--model NAME]
+Usage:  python -m hunter.grade_cards [card.png ...] [--model NAME]
         (no files: every card on results\\index.html, from master_hits_checked.csv and the pinned favorites)
 """
 import argparse
@@ -28,7 +28,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from make_index import CANDIDATES, RESULTS, rel
+from hunter.make_index import CANDIDATES, RESULTS, rel
 
 TAGS = ["Likely Hull", "Man-Made Object", "Coral/Rock", "Sand/Noise"]
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
@@ -135,7 +135,7 @@ def run(cards, out=RESULTS / "card_grades.csv", model=None):
     if failed:
         print(f"{len(failed)} card(s) failed and kept their earlier grade. Is LM Studio running with a vision "
               "model (one that can see pictures) loaded?")
-    print(f"Saved {out}. Run make_index.py to show the grades on the page.")
+    print(f"Saved {out}. Run python -m hunter.make_index to show the grades on the page.")
     return rows
 
 

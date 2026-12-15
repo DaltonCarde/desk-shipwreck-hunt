@@ -13,7 +13,7 @@ Each spike is matched to the nearest depth hit (results\\master_hits_checked.csv
 (results\\**\\sonar_targets.csv). Iron only shows up when the boat passed within about 20-50 m (a whole steel
 ship: a few hundred), so the script also says how many of our hits a magnetometer line came that close to.
 
-Usage:  python find_mag_anomalies.py [data\\mag\\*.m77t ...] [--out results\\mag_anomalies.csv] [--match 100]
+Usage:  python -m hunter.find_mag_anomalies [data\\mag\\*.m77t ...] [--out results\\mag_anomalies.csv] [--match 100]
 """
 import argparse
 import sys
@@ -25,7 +25,7 @@ import pandas as pd
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
-from find_sonar_targets import merge_near
+from hunter.find_sonar_targets import merge_near
 
 BREAK_M = 200       # a jump bigger than this between readings starts a new line
 BACKGROUND_M = 400  # rocks and the daily field change slowly: a running median this long takes them away

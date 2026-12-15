@@ -1,9 +1,9 @@
 """Make a close-up picture of one or more spots: depth map (left) and side-scan sonar (right).
 
 Usage examples:
-    python inspect_bump.py DEPTH_FILE --at 27.538056 -82.869908
-    python inspect_bump.py DEPTH_FILE --csv results/mystery_bumps.csv --rank 3
-    python inspect_bump.py DEPTH_FILE --sidescan SIDESCAN.tiff --at 27.538056 -82.869908 \
+    python -m hunter.inspect_bump DEPTH_FILE --at 27.538056 -82.869908
+    python -m hunter.inspect_bump DEPTH_FILE --csv results/mystery_bumps.csv --rank 3
+    python -m hunter.inspect_bump DEPTH_FILE --sidescan SIDESCAN.tiff --at 27.538056 -82.869908 \
         --compare 27.538082 -82.869977 --compare-name "DtoN1 (known wreck)"
 
 DEPTH_FILE  the seafloor depth grid (.bag or .tif), the same file you gave find_bumps.py.
@@ -30,8 +30,8 @@ from rasterio.warp import transform
 from rasterio.windows import from_bounds
 from scipy import ndimage
 
-from depth_io import VR_RES_M, open_depth, read_depth
-from find_bumps import hillshade
+from hunter.depth_io import VR_RES_M, open_depth, read_depth
+from hunter.find_bumps import hillshade
 
 
 def crop(path, lat, lon, half_m, bands, outside_ok=False, res_m=VR_RES_M, depth=True):

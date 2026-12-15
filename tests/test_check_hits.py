@@ -3,7 +3,11 @@
 Hit A has a chart wreck 380 m away (like the USS Thunderbolt's shifted pin): it must be flagged.
 Hit B is 5.5 km from everything: it must stay a mystery. A 2010 survey with side-scan covers both,
 and the hits' own survey must not be listed as "another" survey. The hit list must not change.
+History clues: no clue file = no history_hint column; a clue whose rough circle reaches hit B gives B a hint (the
+nearest one wins), A stays empty, and nothing else in the table changes. A broken clue file stops with a friendly error.
 """
+import contextlib
+import io
 import tempfile
 from pathlib import Path
 
@@ -11,8 +15,7 @@ import geopandas as gpd
 import pandas as pd
 from shapely.geometry import Point, box
 
-import check_hits
-
+from hunter import check_hits
 LAT, LON = 28.0, -80.0
 
 
@@ -37,6 +40,7 @@ with tempfile.TemporaryDirectory() as tmp:
     hits_csv, out_csv = Path(tmp) / "master_hits.csv", Path(tmp) / "checked.csv"
     # frozen AWOIS copy: one old record 300 m from hit B, which must stay a hint, never "known"
     check_hits.AWOIS_SNAPSHOT = Path(tmp) / "awois_snapshot.geojson"
+    check_hits.HISTORY_CLUES = clues_csv = Path(tmp) / "history_clues.csv"  # not made yet: a missing file is fine
     gpd.GeoDataFrame({"vesselTerm": ["OLD SCHOONER"]}, geometry=[Point(LON, LAT + 0.05 + 300 / 111_320)],
                      crs="EPSG:4326").to_file(check_hits.AWOIS_SNAPSHOT, driver="GeoJSON")
     pd.DataFrame({"survey": ["H99998", "H99998"], "pass": ["0.5 m", "0.5 m"], "rank": [1, 2],
@@ -57,6 +61,36 @@ with tempfile.TemporaryDirectory() as tmp:
     assert check_hits.boat_gps(27.538056, -82.869908) == "27° 32.283' N, 082° 52.194' W", "boat GPS format"
 
     assert "boat_score" in t.columns, "check() adds the boat score"
+    assert "history_hint" not in t.columns, "no clue file: no history column"
+
+    # history clues 1.5 km and 3 km north of hit B (2 km and 4 km circles): B gets the nearer one, A (5.6 km south) none
+    north = lambda m: LAT + 0.05 + m / 111_320
+    pd.DataFrame({"name": ["SS Near Example", "Bark Far Example"], "year": [1898, ""], "lat": [north(1500), north(3000)],
+                  "lon": [LON, LON], "accuracy_m": [2000, 4000], "source": ["newspaper", "hang list"],
+                  "note": ["", ""]}).to_csv(clues_csv, index=False)
+    check_hits.main(["--hits", str(hits_csv), "--out", str(out_csv)])
+    t2 = pd.read_csv(out_csv, keep_default_na=False, na_values=[""])
+    hint_a, hint_b = t2["history_hint"].fillna("").tolist()
+    assert hint_a == "", f"hit A is outside every circle: {hint_a!r}"
+    assert hint_b == "SS Near Example (1898, newspaper, ~2 km circle, 1.5 km away)", hint_b
+    pd.testing.assert_frame_equal(t2.drop(columns="history_hint"), t)  # known_within_1km, boat_score... all unchanged
+
+    for bad, why in (("name,year,lat,lon,accuracy_m,source,note\nGood,1900,28,-80,500,x,\nOops,1901,north,-80,500,x,\n",
+                      "line 3 (Oops)"),
+                     ("name,year,lat,lon,accuracy_m,source,note\nZero,1900,28,-80,0,x,\n", "line 2 (Zero)"),
+                     ("name,lat,lon\nNo circle,28,-80\n", "missing column(s) year, accuracy_m, source, note")):
+        clues_csv.write_text(bad, encoding="utf-8")
+        out_csv.unlink(missing_ok=True)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                check_hits.main(["--hits", str(hits_csv), "--out", str(out_csv)])
+            raise AssertionError(f"a bad clue file must stop: {bad!r}")
+        except SystemExit as e:
+            assert "history clue file" in str(e) and why in str(e), str(e)
+        assert not out_csv.exists(), "a bad clue file saves nothing"
+
+example = check_hits.load_clues(Path("examples/history_clues_example.csv"))
+assert example["name"].tolist()[0] == "H13177 DtoN1 (example)" and len(example) == 2, "the shipped template is valid"
 
 # boat score: a tall boat-shaped hit far from everything beats a round one, a short one, and one next to a pin
 s = check_hits.boat_score(pd.DataFrame({
@@ -75,4 +109,5 @@ sonar_only = pd.DataFrame({"survey": ["S"], "rank": [1], "known_within_1km": [Fa
 assert check_hits.shortlist(sonar_only, "1km").empty  # a sonar list (no heights) used to crash the printout
 
 print("\nSELF-TEST PASSED: flagged the shifted pin at 380 m, kept the far hit (AWOIS only as a hint), listed the "
-      "other survey, made the shortlist, didn't touch the hit list, and scored boats 0-100.")
+      "other survey, made the shortlist, didn't touch the hit list, scored boats 0-100, and added history hints "
+      "(hint only) inside each clue's circle.")

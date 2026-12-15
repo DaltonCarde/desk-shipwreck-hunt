@@ -8,9 +8,8 @@ from pathlib import Path
 
 from PIL import Image
 
-import grade_cards
-import make_index
-
+from hunter import grade_cards
+from hunter import make_index
 ANSWERS = iter(['{"tag": "Likely Hull", "reason": "Straight sides and a sharp shadow. Looks like a barge."}',
                 "I am not sure what this is.", "BREAK"])
 seen = []

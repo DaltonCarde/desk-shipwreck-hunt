@@ -7,10 +7,13 @@ hundred meters off, like the USS Thunderbolt's 380 m, still gets flagged) in:
   - an archived copy of NOAA's retired AWOIS wreck list: a HINT only (old, rough positions), never counted as "known".
     Read from the frozen local copy data/reference/awois_snapshot.geojson when it exists (make it with --snapshot-awois).
 and lists every other NOAA survey that ever covered the spot, so we know if a second boat passed over it.
+If you keep a hand-filled list of old wreck reports in data/reference/history_clues.csv (copy examples/history_clues_example.csv;
+fill rows from newspapers, Life-Saving Service reports, old charts, fishermen's hang lists), each hit also gets a
+history_hint: the nearest report whose rough circle reaches it. Like AWOIS it is a HINT only and never counts as "known".
 Then it prints the shortlist: nothing known within 1 km, at least 1 m tall, and boat-shaped (2x longer than wide).
 
-Usage:  python check_hits.py   [--hits results/master_hits.csv] [--out results/master_hits_checked.csv] [--radius 1000]
-        python check_hits.py --snapshot-awois      (save today's AWOIS copy locally, then check as usual)
+Usage:  python -m hunter.check_hits   [--hits results/master_hits.csv] [--out results/master_hits_checked.csv] [--radius 1000]
+        python -m hunter.check_hits --snapshot-awois      (save today's AWOIS copy locally, then check as usual)
 """
 import argparse
 import json
@@ -24,7 +27,7 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 
-from run_batch import ENC, FWC, PIN_LAYERS, fetch
+from hunter.run_batch import ENC, FWC, PIN_LAYERS, fetch
 
 AWOIS = "https://services5.arcgis.com/HDRa0B57OVrv2E1q/arcgis/rest/services/Wrecks_and_Obstructions/FeatureServer/0"
 AWOIS_SNAPSHOT = Path("data/reference/awois_snapshot.geojson")
@@ -36,6 +39,9 @@ SOURCES = {"chart": [ENC.format(scale, n) for ids in PIN_LAYERS.values() for sca
 KNOWN = ("chart", "fwc")  # sources that make a hit "known"; AWOIS is only a hint
 NAME_FIELDS = ["OBJNAM", "Name", "vesselTerm", "CATWRK", "CATOBS", "Description"]
 FOCUS = ("H13351", "0.5 m", 1)  # summarized first
+HISTORY_CLUES = Path("data/reference/history_clues.csv")
+CLUE_COLUMNS = ["name", "year", "lat", "lon", "accuracy_m", "source", "note"]
+CLUE_MARGIN_M = 100  # a little slack on top of each clue's own "how rough is this spot" circle
 
 
 def save_awois_snapshot(path=AWOIS_SNAPSHOT, page=1000):
@@ -112,8 +118,9 @@ def survey_text(r):
     return f"{r['SURVEY_ID']} ({year if pd.notna(year) else '?'}: {', '.join(parts)})"
 
 
-def check(hits, radius_m=1000):
-    """hits: a table with survey, lat, lon. Returns a copy with the fact-check columns added."""
+def check(hits, radius_m=1000, clues=None):
+    """hits: a table with survey, lat, lon. Returns a copy with the fact-check columns added.
+    clues: the history clue table (load_clues), or None to leave the history_hint column out."""
     km = f"{radius_m / 1000:g}km"
     pts = gpd.GeoDataFrame(hits, geometry=gpd.points_from_xy(hits.lon, hits.lat), crs="EPSG:4326")
     rows = {}
@@ -142,7 +149,46 @@ def check(hits, radius_m=1000):
             rows[i] = row
     out = hits.join(pd.DataFrame.from_dict(rows, orient="index"))
     out["boat_score"] = boat_score(out)
+    if clues is not None:  # added after the score on purpose: history is a hint, it never changes known or boat_score
+        out["history_hint"] = [history_hint(la, lo, clues) for la, lo in zip(out["lat"], out["lon"])]
     return out
+
+
+def load_clues(path):
+    """The hand-filled history clue list, checked row by row. None when there is no file yet."""
+    if not path.exists():
+        return None
+    clues = pd.read_csv(path, dtype=str, keep_default_na=False)
+    missing = [c for c in CLUE_COLUMNS if c not in clues.columns]
+    if missing:
+        raise ValueError(f"{path} is missing column(s) {', '.join(missing)}; copy the header from examples/history_clues_example.csv")
+    for c in ("lat", "lon", "accuracy_m"):
+        clues[c] = pd.to_numeric(clues[c], errors="coerce")  # words or blanks become NaN, which fails the check below
+    bad = ~(clues["lat"].between(-90, 90) & clues["lon"].between(-180, 180) & (clues["accuracy_m"] > 0))
+    if bad.any():
+        i = bad.idxmax()
+        raise ValueError(f"{path} line {i + 2} ({clues.at[i, 'name'] or 'no name'}): lat must be a number from -90 to "
+                         "90, lon from -180 to 180, and accuracy_m a number of meters above 0")
+    return clues
+
+
+def meters_apart(lat1, lon1, lat2, lon2):
+    """Distance over the round Earth (the haversine formula), in meters."""
+    p1, p2 = np.radians(lat1), np.radians(lat2)
+    a = np.sin((p2 - p1) / 2) ** 2 + np.cos(p1) * np.cos(p2) * np.sin(np.radians(lon2 - lon1) / 2) ** 2
+    return 6_371_000 * 2 * np.arcsin(np.sqrt(a))
+
+
+def history_hint(lat, lon, clues):
+    """The nearest clue whose rough circle reaches this spot, as one line of text; "" when none does."""
+    d = meters_apart(lat, lon, clues["lat"], clues["lon"])
+    reach = d <= clues["accuracy_m"] + CLUE_MARGIN_M
+    if not reach.any():
+        return ""
+    i = d[reach].idxmin()
+    c = clues.loc[i]
+    return (f"{c['name']} ({c['year'] or '?'}, {c['source']}, ~{c['accuracy_m'] / 1000:.3g} km circle, "
+            f"{d[i] / 1000:.1f} km away)")
 
 
 def boat_score(t):
@@ -177,6 +223,8 @@ def summary(row, km):
                  else f"  VERDICT: nothing known within {km}: still a mystery")
     if row["awois_hint"]:
         lines.append(f"  HINT (not counted): {row['awois_hint']}")
+    if row.get("history_hint"):
+        lines.append(f"  HISTORY HINT (not counted): {row['history_hint']}")
     return "\n".join(lines)
 
 
@@ -217,9 +265,16 @@ def main(argv=None):
         sys.exit(f"{a.hits} needs survey, pass, rank, lat and lon columns (like run_batch.py makes).")
     km = f"{a.radius / 1000:g}km"
     try:
+        clues = load_clues(HISTORY_CLUES)
+    except ValueError as e:  # also catches a broken or empty CSV file
+        sys.exit(f"Problem in the history clue file, nothing saved: {e}")
+    if clues is None:
+        print(f"(No history clues yet: copy examples/history_clues_example.csv to {HISTORY_CLUES} and add old wreck reports "
+              "to get a history_hint for each hit.)")
+    try:
         if a.snapshot_awois:
             save_awois_snapshot()
-        checked = check(hits, a.radius)
+        checked = check(hits, a.radius, clues)
     except (OSError, RuntimeError) as e:  # a map service is down or refused: say which, save nothing half-done
         sys.exit(f"Couldn't finish the fact-check, nothing saved: {e}")
     checked.to_csv(a.out, index=False)

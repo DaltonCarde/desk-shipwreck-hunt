@@ -20,11 +20,11 @@ import geopandas as gpd
 import pandas as pd
 from shapely.geometry import Point
 
-import find_mag_anomalies
-import grade_cards
-from check_hits import SURVEYS, gather, main as check_main, survey_text
-from make_index import build
-from run_batch import NOTHING, batch
+from hunter import find_mag_anomalies
+from hunter import grade_cards
+from hunter.check_hits import SURVEYS, gather, main as check_main, survey_text
+from hunter.make_index import build
+from hunter.run_batch import NOTHING, batch
 
 MASTER, CHECKED = Path("results/master_hits.csv"), Path("results/master_hits_checked.csv")
 

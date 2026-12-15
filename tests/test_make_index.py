@@ -2,8 +2,8 @@
 import tempfile
 from pathlib import Path
 
-import make_index
-from make_index import build
+from hunter import make_index
+from hunter.make_index import build
 
 make_index.CANDIDATES = [dict(name="Pinned spot", lat=27.538056, lon=-82.869908, depth="12 m", size="40 x 40 m",
                               note="charted wreck", cards=[])]
@@ -16,6 +16,17 @@ with tempfile.TemporaryDirectory() as d:
         "H2,0.5 m,2,27.5,-82.8,2.0,20,30,8,True,99,,\n"           # high score but next to a known pin: no card
         "H3,0.5 m,3,27.0,-82.0,2.0,20,30,8,False,88,,results\\H3\\card_3.png\n"
         "P1,0.5 m,1,27.538056,-82.869908,2.0,12,14,6,False,95,,\n", encoding="utf-8")  # already pinned
+    (Path(d) / "repeat_check.csv").write_text("survey,pass,rank,lat,lon,looks_seen,years_seen\n"
+                                              "H3,0.5 m,3,27.0,-82.0,2,</script><b>2019\n"
+                                              "H1,0.5 m,1,25.0,-80.0,3,2001\n"   # stale: H1 #1 is elsewhere now
+                                              "H2,0.5 m,2,,,4,1999\n")            # no spot saved: can't trust it
+    (Path(d) / "label_scores.csv").write_text("survey,pass,rank,lat,lon,ml_score\nH3,0.5 m,3,27.0,-82.0,87\n")
+    page = build(hits, Path(d) / "index.html")[0].read_text(encoding="utf-8")  # add-on files sit beside the hits
+    auto = page[page.index('id="auto"'):page.index('id="hits"')]
+    assert "Seen in 2 separate looks." in auto and "Your-labels score 87." in auto, auto
+    assert "<th scope=col>ml_score</th>" in page and "<th scope=col>looks_seen</th>" in page
+    assert '"2001"' not in page and '"1999"' not in page, "a stale or spot-less row must not land on a bump"
+    assert page.count("</script>") == 2, "an add-on file value must not be able to close the data script"
     other = Path(d) / "hits_500m.csv"  # checked with --radius 500: a 300 m pin must still count as known
     other.write_text("survey,pass,rank,lat,lon,bump_height_m,depth_m,length_m,width_m,nearest_known_m,"
                      "known_within_0.5km,boat_score,card\nH4,0.5 m,1,26.0,-81.0,2,20,30,8,300,True,99,\n", encoding="utf-8")

@@ -1,7 +1,7 @@
 """Find sharp seafloor bumps that are NOT near any known wreck.
 
 Usage:
-    python find_bumps.py DEPTH_FILE WRECK_FILE [MORE_WRECK_FILES ...]
+    python -m hunter.find_bumps DEPTH_FILE WRECK_FILE [MORE_WRECK_FILES ...]
 
 DEPTH_FILE  a seafloor depth grid: .bag (NOAA survey) or .tif (BlueTopo / DEM).
             Values must be elevation: underwater = negative numbers (NOAA's are).
@@ -27,7 +27,7 @@ from rasterio.warp import transform_bounds
 from rasterio.windows import Window, from_bounds
 from scipy import ndimage
 
-from depth_io import open_depth, read_depth
+from hunter.depth_io import open_depth, read_depth
 
 
 def load_depth(path, box=None):

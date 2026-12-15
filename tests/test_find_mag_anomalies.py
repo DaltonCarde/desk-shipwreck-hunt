@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import rasterio.warp
 
-from find_mag_anomalies import read_tracks, run
+from hunter.find_mag_anomalies import read_tracks, run
 
 rng = np.random.default_rng(3)
 X0, Y0, CRS = 560_000, 3_100_000, "EPSG:32617"  # off Melbourne, UTM 17N meters

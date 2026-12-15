@@ -3,10 +3,11 @@
 Something standing on the seafloor (a hull, a ballast pile) bounces the sonar back hard (a bright patch) and blocks
 the sound behind it (a dark shadow right next to it). This looks for bright and dark patches that touch, sized like
 a boat, and skips empty edges and the long skinny stripes under the tow fish (nadir lines). Targets whose shadow is
-darker than 95% of the picture around it (hard_shadow: sound truly blocked) are listed first.
+darker than 95% of the picture around it (hard_shadow: sound truly blocked) are listed first. Seams where two glued
+sonar strips meet (a light/dark step that runs on in a straight line far past the target: on_seam) go last, but stay.
 
 Example (the Dunham Wheeler box):
-  python find_sonar_targets.py data\\H13350\\H13350_SSSAB_1m_500kHz_1of1.tif --center 28.1864 -80.3275 --size 4000 ^
+  python -m hunter.find_sonar_targets data\\H13350\\H13350_SSSAB_1m_500kHz_1of1.tif --center 28.1864 -80.3275 --size 4000 ^
       --depth data\\H13350\\H13350_MB_VR_MLLW_1of1.bag --out results\\H13350_dunham
 Leave out --center to sweep the whole picture in overlapping tiles (empty tiles skipped, each target listed once).
 """
@@ -23,7 +24,7 @@ from rasterio.windows import Window, from_bounds
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
-from depth_io import open_depth, read_padded
+from hunter.depth_io import open_depth, read_padded
 
 TILE_PX, OVERLAP_M = 2000, 300  # whole-picture sweep: tile size (2000 keeps one tile near 0.35 GB), tile overlap
 # A real shadow is where no sound comes back: darker than nearly all the seafloor around it. On H13177 every charted
@@ -31,7 +32,15 @@ TILE_PX, OVERLAP_M = 2000, 300  # whole-picture sweep: tile size (2000 keeps one
 # school checked by eye were mostly 17-64%, though seams in that noisy mosaic can have black corners too.
 # Hard-shadow targets are listed first; the rest are kept (noisy pictures blur real shadows as well).
 HARD_SHADOW_PCT, LOCAL_M = 5, 300  # "around it" = a 300 m square, so big tiles and small boxes agree
-RANK = ["hard_shadow", "score"]
+# Stitching seam: where two glued strips of different brightness meet, the light/dark step runs on in a straight line
+# far past any boat; a boat's echo and shadow stop where the boat stops. So for lines through the target (every 5
+# degrees) we stop every 10 m from 10 m past its end out to 150 m past it, and ask: is the echo side still brighter
+# than the shadow side by 1.5x the typical speckle? Yes at 70% of the stops on either end = a seam piece (on_seam).
+# 150 m: past any boat, while the Pensacola (H12061) strip edges run for kilometers. 1.5x speckle: at 1x, the charted
+# H13177 DtoN2 wreck (next to a brighter sonar strip) got flagged; at 2x, more Pensacola seams slipped through.
+# Sample spots stay at least 5 m off the line so a 9 m average never straddles it. Seams are listed last but kept.
+SEAM_GAP_M, SEAM_RUN_M, SEAM_STEP_M, SEAM_SHARE, SEAM_ANGLE_DEG, SEAM_SIDE_M, SEAM_K = 10, 150, 10, 0.7, 5, 5, 1.5
+RANK, RANK_UP = ["on_seam", "hard_shadow", "score"], [True, False, False]  # not seam first, then hard shadow, score
 
 
 
@@ -55,6 +64,32 @@ def background(a, valid, px):
     return np.repeat(np.repeat(blocks, b, axis=0), b, axis=1)[:a.shape[0], :a.shape[1]]
 
 
+def on_seam(box, valid, pts, mid, echo, shadow, min_step, res_m):
+    """True if the target's light/dark step runs on in a straight line far past its ends (a stitching seam).
+    Tries lines through the target every SEAM_ANGLE_DEG degrees, because a chunky seam piece's own shape doesn't show
+    which way the seam runs. pts: the target's squares as (x, y) offsets from mid; mid/echo/shadow: (x, y) pixels."""
+    ang = np.radians(np.arange(0, 180, SEAM_ANGLE_DEG))
+    axes = np.c_[np.cos(ang), np.sin(ang)]  # (A, 2) unit directions along each line
+    normal = np.c_[-axes[:, 1], axes[:, 0]]  # square to each line
+    half = np.abs(pts @ axes.T).max(axis=0) + SEAM_GAP_M / res_m  # first stop: just past the target's end
+    stops = half[:, None] + np.arange(0, SEAM_RUN_M, SEAM_STEP_M) / res_m  # (A, S) distances along each line
+    off_e, off_s = normal @ (echo - mid), normal @ (shadow - mid)  # how far each sits to the side of each line
+    split = off_e * off_s < 0  # only lines that pass between the echo and the shadow can be the seam
+    best = 0.0
+    for side in (1, -1):
+        sides = []
+        for off in (off_e, off_s):  # keep the two sample spots at least SEAM_SIDE_M out, so they never straddle
+            start = mid + (np.sign(off) * np.maximum(np.abs(off), SEAM_SIDE_M / res_m))[:, None] * normal
+            spots = start[:, None, :] + side * stops[..., None] * axes[:, None, :]  # (A, S, 2)
+            x, y = np.rint(spots).astype(int).transpose(2, 0, 1)
+            inb = (x >= 0) & (y >= 0) & (x < box.shape[1]) & (y < box.shape[0])
+            x, y = np.where(inb, x, 0), np.where(inb, y, 0)
+            sides.append(np.where(inb & valid[y, x], box[y, x], np.nan))
+        share = np.mean(sides[0] - sides[1] > min_step, axis=1)  # empty/off-picture stops count as "no"
+        best = max(best, share[split].max(initial=0.0))
+    return bool(best >= SEAM_SHARE)
+
+
 def find_targets(img, res_m, min_len=8, max_len=120, max_aspect=8, edge_m=10, bg_m=61, k_bright=3.0, k_dark=2.5):
     """img: masked 2-D array (empty squares masked). Returns a table of echo+shadow pairs in pixel coordinates."""
     valid = ~np.ma.getmaskarray(img)
@@ -70,6 +105,7 @@ def find_targets(img, res_m, min_len=8, max_len=120, max_aspect=8, edge_m=10, bg
     inside = ndimage.binary_erosion(valid, iterations=max(1, round(edge_m / res_m)), border_value=0)
     bright, dark = inside & (diff > k_bright * sigma), inside & (diff < -k_dark * sigma)
     labels, n = ndimage.label(ndimage.binary_closing(bright | dark, iterations=2) & inside)
+    box = smooth(a, valid, max(3, round(9 / res_m))).astype(np.float32)  # 9 m averages for the seam check
     rows = []
     for i, sl in enumerate(ndimage.find_objects(labels), 1):
         part = labels[sl] == i
@@ -86,15 +122,19 @@ def find_targets(img, res_m, min_len=8, max_len=120, max_aspect=8, edge_m=10, bg
         d = diff[sl][part]
         contrast = (d[bright[sl][part]].mean() - d[dark[sl][part]].mean()) / sigma
         cy, cx = sl[0].start + yy.mean(), sl[1].start + xx.mean()
+        echo, shadow = (np.array([sl[1].start + m.nonzero()[1].mean(), sl[0].start + m.nonzero()[0].mean()])
+                        for m in (bright[sl] & part, dark[sl] & part))
+        seam = on_seam(box, valid, pts, np.array([cx, cy]), echo, shadow, SEAM_K * sigma, res_m)
         rows.append(dict(px=cx, py=cy, length_m=round(length),
                          width_m=round(width), echo_m2=round(nb * res_m ** 2), shadow_m2=round(nd * res_m ** 2),
                          contrast=round(contrast, 1), score=round(contrast * np.sqrt(min(nb, nd) * res_m ** 2), 1),
                          echo_pct=pct(np.median(level[sl][part & bright[sl]]), round(cy), round(cx)),
-                         shadow_pct=pct(np.median(level[sl][part & dark[sl]]), round(cy), round(cx))))
-    cols = ["px", "py", "length_m", "width_m", "echo_m2", "shadow_m2", "contrast", "score", "echo_pct", "shadow_pct"]
-    t = pd.DataFrame(rows, columns=cols)
+                         shadow_pct=pct(np.median(level[sl][part & dark[sl]]), round(cy), round(cx)), on_seam=seam))
+    cols = ["px", "py", "length_m", "width_m", "echo_m2", "shadow_m2", "contrast", "score", "echo_pct", "shadow_pct",
+            "on_seam"]
+    t = pd.DataFrame(rows, columns=cols).astype({"on_seam": bool})
     t["hard_shadow"] = t.shadow_pct <= HARD_SHADOW_PCT
-    return t.sort_values(RANK, ascending=False, ignore_index=True)
+    return t.sort_values(RANK, ascending=RANK_UP, ignore_index=True)
 
 
 def depth_coverage(depth_file, xy, crs, radius_m):
@@ -175,7 +215,7 @@ def run(sss, lat, lon, size_m, out, depth=None, top=10, min_len=8, max_len=120, 
             print(f"Cropped {img.shape[1]} x {img.shape[0]} squares ({res:g} m each); "
                   f"{img.count() / img.size:.0%} of the box has sonar readings.")
             t = targets_in(s, win, res, min_len, max_len)
-    t = t.sort_values(RANK, ascending=False, ignore_index=True).head(top) if len(t) else t
+    t = t.sort_values(RANK, ascending=RANK_UP, ignore_index=True).head(top) if len(t) else t
     if t.empty:
         print("No echo + shadow pairs found.")
         return t

@@ -1,0 +1,3 @@
+name,year,lat,lon,accuracy_m,source,note
+H13177 DtoN1 (example),,27.538056,-82.869908,50,NOAA chart (example),"Public charted wreck, used as the answer key. Example row: delete it in your own copy."
+SS Made-Up Example,1898,29.0,-83.2,8000,newspaper (example),"MADE-UP EXAMPLE, not a real ship: a story said ""5 miles off Cedar Key"", so the circle is 8 km. Delete this row."

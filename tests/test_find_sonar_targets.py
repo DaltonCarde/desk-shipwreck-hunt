@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 
-from find_sonar_targets import find_targets
+from hunter.find_sonar_targets import find_targets
 
 rng = np.random.default_rng(1)
 img = rng.normal(33, 2, (400, 400))
@@ -22,7 +22,7 @@ r = t.iloc[0]
 assert 100 <= r.py <= 130 and 100 <= r.px <= 120, r
 assert 28 <= r.length_m <= 34 and 18 <= r.width_m <= 24, r
 assert r.echo_m2 > 150 and r.shadow_m2 > 250, r
-assert r.hard_shadow and r.shadow_pct <= 5, r
+assert r.hard_shadow and r.shadow_pct <= 5 and not r.on_seam, r
 
 # Stitching seam (Pensacola H12061): a big lighter strip meets a big darker one. It can out-score a real hull, but its
 # "shadow" is only as dark as lots of the seafloor around it, so the hull with a truly black shadow must rank first.
@@ -36,6 +36,25 @@ t = find_targets(np.ma.array(seam), 1.0)
 soft = t[~t.hard_shadow]
 assert len(soft) and soft.score.max() > t.score[t.hard_shadow].max(), t  # the seam scores higher ...
 assert t.iloc[0].hard_shadow and 295 <= t.iloc[0].py <= 320 and t.iloc[0].px > 295, t  # ... but the hull is #1
+assert not t.iloc[0].on_seam, t
+
+# Long straight seam: a lighter strip (left) glued to a darker one (right) all the way down column 200. Where the seam
+# is extra sharp it looks like a big echo + black shadow, but the light/dark step runs on far past it: on_seam, and
+# it must rank below a smaller real hull whose echo and shadow stop where it stops.
+strip = rng.normal(33, 2, (400, 400))
+strip[:, :200] += 1                # lighter strip ...
+strip[:, 200:] -= 1                # ... darker strip (too faint to be a target by itself)
+strip[150:190, 190:200] += 8       # sharp bit of the seam: "echo" on the light side ...
+strip[150:190, 200:212] -= 12      # ... and a black "shadow" on the dark side
+strip[300:315, 300:306] += 8       # small real hull ...
+strip[300:315, 306:312] -= 9       # ... with a black shadow
+t = find_targets(np.ma.array(strip), 1.0)
+fake = t[(t.py.between(150, 190)) & (t.px.between(185, 215))]
+hull = t[(t.py.between(295, 320)) & (t.px > 295)]
+assert len(fake) == 1 and len(hull) == 1, t
+assert fake.on_seam.all() and fake.hard_shadow.all() and fake.score.max() > hull.score.max(), t  # beats it on score
+assert not hull.on_seam.any() and hull.index[0] == 0, t  # ... but the real hull is #1
+assert t[(t.px - 200).abs() < 15].on_seam.all(), t  # every piece along the seam line is flagged
 # 8-bit picture with no empty-flag: a hole of zeros next to a bright patch must not look like echo + shadow
 import tempfile  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -44,7 +63,7 @@ import rasterio  # noqa: E402
 import rasterio.warp  # noqa: E402
 from rasterio.transform import from_origin  # noqa: E402
 
-from find_sonar_targets import depth_coverage, run  # noqa: E402
+from hunter.find_sonar_targets import depth_coverage, run  # noqa: E402
 
 pic = np.clip(rng.normal(130, 6, (400, 400)), 1, 255)
 pic[100:130, 100:108] += 60    # real hull echo ...
@@ -97,7 +116,7 @@ with tempfile.TemporaryDirectory() as d:
             w.write(arr, 1)
     t = run(f, None, None, 0, d, depth=dep, top=20, tile_px=tile)
     saved = pd.read_csv(Path(d) / "sonar_targets.csv")
-assert len(t) == 4, t  # D once, not also as a cut-off piece from the tile whose padding clips it
+assert len(t) == 4 and not t.on_seam.any(), t  # D once (not also as a cut-off piece); the tile edge at B is no seam
 xy = rasterio.warp.transform("EPSG:4326", "EPSG:32617", t.lon.tolist(), t.lat.tolist())
 got = sorted((round(3001500 - y), round(x - 500000)) for x, y in zip(*xy))  # (row, col) of each target
 for (r, c), (gr, gc) in zip(sorted([(r + 15, c + 10) for r, c in hulls.values()] + [(710, 610)]), got):
