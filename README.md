@@ -16,21 +16,12 @@ the wrecks it already knows about. So:
 Everything here is free: no paid accounts, no API keys, no cloud. It runs on an ordinary Windows PC.
 
 <p align="center">
-  <img src="docs/demo_card.png" width="100%"
-       alt="Report card of the charted wreck H13177 DtoN1: a 34 by 18 meter block standing 3.2 m above the seafloor on the depth map, and a bright echo with a black shadow on the sonar picture">
+  <img src="docs/demo.gif" width="1000" height="660"
+       alt="15-second demo: make_index.py builds the results page, the charted wreck's report card opens, and the table is filtered to survey H13177">
   <br>
-  <em>A report card of a known, charted wreck (H13177 DtoN1, off Tampa Bay): the depth map on the left
-  shows a 34 × 18 m object standing 3.2 m tall; the sonar picture on the right shows its bright echo and black shadow.</em>
+  <em>15-second demo with one charted wreck and two made-up examples.
+  <a href="docs/dashboard.png">Still picture of the results page</a>.</em>
 </p>
-
-<details>
-<summary><strong>Watch the 15-second results demo</strong></summary>
-
-![Generate the results page, open the charted wreck report and filter the table by survey H13177.](docs/demo.gif)
-
-The demo uses one charted wreck and two simulations. [View the dashboard screenshot](docs/dashboard.png) for a still image.
-
-</details>
 
 > [!IMPORTANT]
 > **Look, don't touch.** Many wrecks are protected by law, and some are war graves. This project is for
@@ -279,6 +270,14 @@ The settings that worked best on real surveys:
 
 `inspect_bump.py` draws an 80 m × 80 m close-up: the **depth map** on the left (with contour lines, a compass
 arrow, a scale bar and the object's measured size) and, optionally, the **sonar picture** on the right.
+
+<p align="center">
+  <img src="docs/demo_card.png" width="1376" height="691"
+       alt="Report card of the charted wreck H13177 DtoN1: a 34 by 18 meter block standing 3.2 m above the seafloor on the depth map, and a bright echo with a black shadow on the sonar picture">
+  <br>
+  <em>A report card of a known, charted wreck (H13177 DtoN1, off Tampa Bay): the depth map on the left
+  shows a 34 × 18 m object standing 3.2 m tall; the sonar picture on the right shows its bright echo and black shadow.</em>
+</p>
 
 Bump #3 from your list:
 
