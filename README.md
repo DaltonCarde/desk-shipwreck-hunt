@@ -17,9 +17,9 @@ Everything here is free: no paid accounts, no API keys, no cloud. It runs on an 
 
 <p align="center">
   <img src="docs/demo.gif" width="1000" height="660"
-       alt="15-second demo: make_index.py builds the results page, the charted wreck's report card opens, and the table is filtered to survey H13177">
+       alt="19-second demo of the app: a click on the Florida chart puts the yellow survey ring on the charted DtoN1 wreck, a dry-run hunt lists the NOAA surveys within 20 km, then the Results tab shows the wreck's report card and a click on Boat labels it">
   <br>
-  <em>15-second demo with one charted wreck and two made-up examples.
+  <em>19-second demo of the app, using only the public DtoN1 wreck.
   <a href="docs/dashboard.png">Still picture of the results page</a>.</em>
 </p>
 

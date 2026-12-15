@@ -324,7 +324,7 @@ async function loadSummary() {
     past.replaceChildren(...s.hits.map(([lat, lon]) => el("circle", {class: "hit", cx: (lon + 88) * 88.7, cy: (31.1 - lat) * 100, r: 4})));
     $("pastn").textContent = `Earlier hits (${s.hits.length})`;
     const L = s.labels, n = L.boat + L.not + L.maybe;
-    $("labsum").textContent = `${s.hits.length} hits on your list · ${n} labeled: ${L.boat} boat, ${L.not} not, ${L.maybe} maybe`;
+    $("labsum").textContent = `${s.hits.length} hit${s.hits.length === 1 ? "" : "s"} on your list · ${n} labeled: ${L.boat} boat, ${L.not} not, ${L.maybe} maybe`;
   } catch (e) { $("labsum").textContent = "Couldn't read your hit list: " + e.message; }
 }
 loadSummary();
