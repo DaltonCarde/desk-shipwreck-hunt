@@ -15,6 +15,14 @@ the wrecks it already knows about. So:
 
 Everything here is free: no paid accounts, no API keys, no cloud. It runs on an ordinary Windows PC.
 
+<p align="center">
+  <img src="docs/demo_card.png" width="1376" height="691"
+       alt="Report card of the charted wreck H13177 DtoN1: a 34 by 18 meter block standing 3.2 m above the seafloor on the depth map, and a bright echo with a black shadow on the sonar picture">
+  <br>
+  <em>A report card of a known, charted wreck (H13177 DtoN1, off Tampa Bay): the depth map on the left
+  shows a 34 × 18 m object standing 3.2 m tall; the sonar picture on the right shows its bright echo and black shadow.</em>
+</p>
+
 > [!IMPORTANT]
 > **Look, don't touch.** Many wrecks are protected by law, and some are war graves. This project is for
 > finding and studying wrecks on maps only. See [Be a good wreck hunter](#-be-a-good-wreck-hunter).
