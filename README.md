@@ -409,6 +409,19 @@ surveys over each spot, adds a `boat_score` from 0 to 100, and prints a **shortl
 
 `make_index.py` builds `results\index.html`, a page you can double-click. It shows your pinned favorites, the
 top 8 mystery hits picked automatically, a searchable table of every hit, and a command cheat sheet.
+It also has:
+
+- **Boat / Not / Maybe buttons** on every card and table row. Your clicks are saved in your browser, and
+  **Download labels.csv** gives you a file ready for `results\labels.csv`. It keeps the rows you already had, and
+  "Maybe" stays in the browser only.
+- **Filters** (All, Unlabeled, AI: Likely Hull, Hide Coral/Rock) and a **sort** menu (trained score, boat score,
+  height, farthest from a known pin).
+- **A Florida map** with a dot for every hit, colored by your label. It's drawn inside the page from a rough
+  outline, so no map website ever sees your spots. Click a dot to show its survey in the table.
+
+Some browsers don't save clicks for a double-clicked file. If yours forgets them, serve the folder on your own PC
+with `.\.venv\Scripts\python.exe -m http.server 8765 --bind 127.0.0.1` and open
+`http://localhost:8765/results/index.html`.
 
 **Pin your favorites** in `results\favorites.json`. Each entry needs these fields (`cards` are picture paths
 inside `results\`):
@@ -511,7 +524,8 @@ a hit "known" and never changes `boat_score`.
 
 ### Teach it your eye: learn from labels
 
-Look at report cards and write your call in `results\labels.csv` (see
+Click **Boat** or **Not** on the results page and download the file, or write your call in
+`results\labels.csv` yourself (see
 [`examples/labels_example.csv`](examples/labels_example.csv)): `boat` or `not`. With at least 5 of each:
 
 ```powershell
@@ -522,7 +536,7 @@ A charted wreck that isn't one of your hits can still be a lesson: give it the p
 
 It learns which shapes (length, width, height, depth) look like boats **to you**, tells you how often it guessed
 your hidden labels right, and gives every hit an `ml_score` from 0 to 100 on the results page. It uses only
-the shape numbers for now. A picture model on the graphics card would need a few hundred labels first.
+the shape numbers for now: length, width, height, depth, steepness (height ÷ width) and how close it is to a 3x hull. A picture model on the graphics card would need a few hundred labels first.
 
 ### A local AI second opinion (optional)
 

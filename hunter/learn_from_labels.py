@@ -10,7 +10,8 @@ A row that is not one of your hits (a charted wreck the hunt skipped, say) can s
 own length_m, width_m, bump_height_m, depth_m and drop_sides (use a pass name no hit has, like "chart").
 ("boat" = looks like a hull or wreck, "not" = rock, reef, sand wave, noise). This fits a tiny model (logistic
 regression: it learns how much each measurement pushes a bump toward "boat") on the shape numbers check_hits.py
-already has (length, width, length/width, height, depth, how many sides drop off), then gives EVERY hit an
+already has (length, width, length/width, height, depth, how many sides drop off, steepness = height/width,
+and hull shape = how close length/width is to a 3x-long hull), then gives EVERY hit an
 ml_score from 0 to 100. It prints how often it would have guessed your own labels right if it hadn't seen them
 (leave-one-out), so you can tell whether it has learned anything yet.
 
@@ -28,13 +29,17 @@ import numpy as np
 import pandas as pd
 
 KEY = ["survey", "pass", "rank"]
-FEATURES = ["length_m", "width_m", "aspect", "bump_height_m", "depth_m", "drop_sides"]
+FEATURES = ["length_m", "width_m", "aspect", "bump_height_m", "depth_m", "drop_sides", "steepness", "hull_shape"]
+RAW = ["length_m", "width_m", "bump_height_m", "depth_m", "drop_sides"]  # what a label row that isn't a hit must bring
 MIN_EACH = 5
 
 
 def features(hits):
-    """The shape numbers as a table, with length/width added; gaps filled with the middle value."""
-    f = hits.assign(aspect=hits.length_m / hits.width_m.where(hits.width_m > 0))
+    """The shape numbers as a table, with length/width, steepness and hull shape (0 = exactly 3x as long as wide,
+    more negative = further from it) added; gaps filled with the middle value."""
+    w = hits.width_m.where(hits.width_m > 0)
+    f = hits.assign(aspect=hits.length_m / w, steepness=hits.bump_height_m / w,
+                    hull_shape=-np.abs(np.log(hits.length_m / w / 3)))
     f = f[[c for c in FEATURES if c in f]].astype(float)
     return f.fillna(f.median()).fillna(0)
 
@@ -83,10 +88,9 @@ def run(hits_csv="results/master_hits_checked.csv", labels_csv="results/labels.c
             print(f"NOTE: {int(moved.sum())} label(s) now point at a different spot (the survey was hunted again "
                   "and ranks changed) and were left out.")
         known = known[~moved]
-    own = [c for c in FEATURES if c != "aspect"]
-    if set(own) <= set(labels.columns):  # rows with their own shape numbers don't need to be hits
+    if set(RAW) <= set(labels.columns):  # rows with their own shape numbers don't need to be hits
         is_hit = labels.set_index(KEY).index.isin(hits.set_index(KEY).index)
-        known = pd.concat([known, labels[~is_hit].dropna(subset=own)], ignore_index=True)
+        known = pd.concat([known, labels[~is_hit].dropna(subset=RAW)], ignore_index=True)
     if len(known) < len(labels):
         print(f"NOTE: {len(labels) - len(known)} label(s) match no hit in {hits_csv} and were left out.")
     y = (known.label == "boat").to_numpy(float)

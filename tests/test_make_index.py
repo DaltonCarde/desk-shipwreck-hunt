@@ -1,4 +1,5 @@
 """Self-test for make_index.py: builds the page from a tiny fake hit list (offline, quick)."""
+import json
 import tempfile
 from pathlib import Path
 
@@ -21,7 +22,19 @@ with tempfile.TemporaryDirectory() as d:
                                               "H1,0.5 m,1,25.0,-80.0,3,2001\n"   # stale: H1 #1 is elsewhere now
                                               "H2,0.5 m,2,,,4,1999\n")            # no spot saved: can't trust it
     (Path(d) / "label_scores.csv").write_text("survey,pass,rank,lat,lon,ml_score\nH3,0.5 m,3,27.0,-82.0,87\n")
+    (Path(d) / "labels.csv").write_text("survey,pass,rank,lat,lon,label,name,length_m,width_m,bump_height_m,depth_m,"
+                                        "drop_sides\nH1,0.5 m,1,28.1,-80.2,not,</script><b>rock,,,,,\n"
+                                        "H9,chart,1,27.5,-82.9,boat,charted wreck,30,13,3.2,9.1,3\n", encoding="utf-8")
     page = build(hits, Path(d) / "index.html")[0].read_text(encoding="utf-8")  # add-on files sit beside the hits
+    start = page.index('<script id="data" type="application/json">') + len('<script id="data" type="application/json">')
+    data = json.loads(page[start:page.index("</script>", start)])
+    assert [r["survey"] for r in data["labels"]["rows"]] == ["H1", "H9"] and data["labels"]["cols"][5] == "label"
+    assert data["cols"][:2] == ["boat_score", "ml_score"] and len(data["rows"]) == 4
+    assert 'data-key="H3|0.5 m|3|27.0|-82.0"' in page, "auto cards get Boat/Not/Maybe buttons for their hit"
+    assert 'data-key="P1|0.5 m|1|27.538056|-82.869908"' in page, "a pinned spot that is a hit gets buttons too"
+    for bit in ('id="dl"', 'data-f="unlabeled"', 'data-f="hull"', 'data-f="nocoral"', '<option value="ml_score">',
+                '<option value="nearest_known_m">', '<svg id="map"', "<th scope=col>Your label</th>"):
+        assert bit in page, bit
     auto = page[page.index('id="auto"'):page.index('id="hits"')]
     assert "Seen in 2 separate looks." in auto and "Your-labels score 87." in auto, auto
     assert "<th scope=col>ml_score</th>" in page and "<th scope=col>looks_seen</th>" in page
