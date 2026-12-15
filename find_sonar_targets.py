@@ -8,7 +8,7 @@ darker than 95% of the picture around it (hard_shadow: sound truly blocked) are 
 Example (the Dunham Wheeler box):
   python find_sonar_targets.py data\\H13350\\H13350_SSSAB_1m_500kHz_1of1.tif --center 28.1864 -80.3275 --size 4000 ^
       --depth data\\H13350\\H13350_MB_VR_MLLW_1of1.bag --out results\\H13350_dunham
-Leave out --center to sweep the whole picture in overlapping tiles (empty tiles skipped, repeats within 25 m merged).
+Leave out --center to sweep the whole picture in overlapping tiles (empty tiles skipped, each target listed once).
 """
 import argparse
 import sys
@@ -18,14 +18,14 @@ import numpy as np
 import pandas as pd
 import rasterio
 from rasterio.enums import ColorInterp
-from rasterio.warp import transform, transform_bounds
+from rasterio.warp import transform
 from rasterio.windows import Window, from_bounds
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
-from depth_io import depth_open_options
+from depth_io import open_depth, read_padded
 
-TILE_PX, OVERLAP_M, MERGE_DIST_M = 4000, 300, 25  # whole-picture sweep: tile size, tile overlap, repeat distance
+TILE_PX, OVERLAP_M = 2000, 300  # whole-picture sweep: tile size (2000 keeps one tile near 0.35 GB), tile overlap
 # A real shadow is where no sound comes back: darker than nearly all the seafloor around it. On H13177 every charted
 # wreck's shadow was darker than 98% of the seafloor within 150 m; the Pensacola (H12061) seams, sand ridge and fish
 # school checked by eye were mostly 17-64%, though seams in that noisy mosaic can have black corners too.
@@ -100,11 +100,11 @@ def find_targets(img, res_m, min_len=8, max_len=120, max_aspect=8, edge_m=10, bg
 def depth_coverage(depth_file, xy, crs, radius_m):
     """Share of depth squares with a reading within radius_m of each (x, y) point (same CRS as crs)."""
     out = []
-    with rasterio.open(depth_file, **depth_open_options(depth_file)) as d:
+    with open_depth(depth_file) as d:  # degree LiDAR shows up in meters, so r stays meters
         for (x, y), r in zip(xy, radius_m):
             (dx,), (dy,) = transform(crs, d.crs, [x], [y])
             win = from_bounds(dx - r, dy - r, dx + r, dy + r, d.transform).round_offsets().round_lengths()
-            a = d.read(1, window=win, boundless=True, masked=True)
+            a = read_padded(d, 1, win)
             out.append(round(a.count() / a.size, 2) if a.size else 0.0)
     return out
 
@@ -139,21 +139,24 @@ def merge_near(t, dist_m):
 
 
 def sweep(s, res, min_len, max_len, tile_px=TILE_PX):
-    """Whole picture in overlapping tiles, skipping tiles with no sonar, then merge repeats."""
+    """Whole picture in overlapping tiles, skipping tiles with no sonar. Each tile keeps only the targets whose middle
+    is in its own core (not its overlap), so a target is listed once and never as a cut-off piece."""
     pad = round(OVERLAP_M / res)
     full = Window(0, 0, s.width, s.height)
-    tiles = [Window(c - pad, r - pad, tile_px + 2 * pad, tile_px + 2 * pad).intersection(full)
+    tiles = [(r, c, Window(c - pad, r - pad, tile_px + 2 * pad, tile_px + 2 * pad).intersection(full))
              for r in range(0, s.height, tile_px) for c in range(0, s.width, tile_px)]
     found, used = [], 0
-    for win in tiles:
+    for r, c, win in tiles:
         if not s.read_masks(1, window=win).any():
             continue
         used += 1
-        found.append(targets_in(s, win, res, min_len, max_len))
+        t = targets_in(s, win, res, min_len, max_len)
+        row, col = t.py + win.row_off, t.px + win.col_off
+        found.append(t[(row >= r) & (row < r + tile_px) & (col >= c) & (col < c + tile_px)])
     print(f"Swept the whole picture ({s.width} x {s.height} squares, {res:g} m each) in {used} tiles, "
           f"skipping {len(tiles) - used} empty ones.")
     found = [f for f in found if len(f)]
-    return merge_near(pd.concat(found, ignore_index=True), MERGE_DIST_M) if found else pd.DataFrame()
+    return pd.concat(found, ignore_index=True) if found else pd.DataFrame()
 
 
 def run(sss, lat, lon, size_m, out, depth=None, top=10, min_len=8, max_len=120, tile_px=TILE_PX):

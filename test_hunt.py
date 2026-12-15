@@ -40,7 +40,11 @@ with tempfile.TemporaryDirectory() as d:
         assert near.survey.tolist() == ["H10001"] and near["rank"].tolist() == [1], near  # far hit left out
         assert near.dist_m.iloc[0] < 150, near
         calls.clear()
-        Path("results/H10002").mkdir()  # hunted, but no hit survived: still counts as done
+        Path("results/H10002").mkdir()  # a folder alone (a hunt that crashed halfway) isn't "done"
+        hunt.run(LAT, LON, 3000)
+        assert calls[0] == ("batch", ["H10002"]), calls
+        calls.clear()
+        Path("results/H10002/nothing_survived.txt").write_text("x")  # finished, no hit survived: done
         hunt.run(LAT, LON, 3000)
         assert calls == [("check", []), ("build",)], calls
         calls.clear()

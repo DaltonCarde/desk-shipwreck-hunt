@@ -44,7 +44,7 @@ import rasterio  # noqa: E402
 import rasterio.warp  # noqa: E402
 from rasterio.transform import from_origin  # noqa: E402
 
-from find_sonar_targets import run  # noqa: E402
+from find_sonar_targets import depth_coverage, run  # noqa: E402
 
 pic = np.clip(rng.normal(130, 6, (400, 400)), 1, 255)
 pic[100:130, 100:108] += 60    # real hull echo ...
@@ -83,6 +83,8 @@ hulls = {"A": (300, 300), "B": (1000, 495), "C": (1200, 1200)}  # B straddles th
 for r, c in hulls.values():
     big[r:r + 30, c:c + 8] += 12
     big[r:r + 30, c + 8:c + 20] -= 12
+big[660:760, 600:608] += 12        # hull D: 100 m long, crossing the outer (padded) edge of the tile below it
+big[660:760, 608:620] -= 12
 big[:, 900:902] += 12              # nadir stripe the whole way down
 big[:400, 1100:] = -9999           # empty corner
 depth = np.full((n, n), -20, "float32")
@@ -95,12 +97,20 @@ with tempfile.TemporaryDirectory() as d:
             w.write(arr, 1)
     t = run(f, None, None, 0, d, depth=dep, top=20, tile_px=tile)
     saved = pd.read_csv(Path(d) / "sonar_targets.csv")
-assert len(t) == 3, t
+assert len(t) == 4, t  # D once, not also as a cut-off piece from the tile whose padding clips it
 xy = rasterio.warp.transform("EPSG:4326", "EPSG:32617", t.lon.tolist(), t.lat.tolist())
 got = sorted((round(3001500 - y), round(x - 500000)) for x, y in zip(*xy))  # (row, col) of each target
-for (r, c), (gr, gc) in zip(sorted(hulls.values()), got):
-    assert abs(gr - (r + 15)) < 10 and abs(gc - (c + 10)) < 10, got
+for (r, c), (gr, gc) in zip(sorted([(r + 15, c + 10) for r, c in hulls.values()] + [(710, 610)]), got):
+    assert abs(gr - r) < 10 and abs(gc - c) < 10, got
 gap = {round(3001500 - y) > 1100: g for y, g in zip(xy[1], t.in_depth_gap)}
 assert gap == {True: True, False: False}, t
 assert "dist_to_center_m" not in saved and "in_depth_gap" in saved
+# A depth map stored in degrees: the coverage window must stay meters (it used to read a 15-degree window).
+with tempfile.TemporaryDirectory() as d:
+    deg = Path(d) / "lidar_degrees.tif"
+    with rasterio.open(deg, "w", driver="GTiff", width=400, height=400, count=1, dtype="float32", nodata=-9999,
+                       crs="EPSG:4326", transform=from_origin(-81.002, 27.002, 0.00001, 0.00001)) as w:
+        w.write(np.full((400, 400), -5, "float32"), 1)
+    (x,), (y,) = rasterio.warp.transform("EPSG:4326", "EPSG:32617", [-81.0], [27.0])
+    assert depth_coverage(deg, [(x, y)], "EPSG:32617", [15]) == [1.0]
 print("test_find_sonar_targets: all checks passed")

@@ -43,8 +43,10 @@ PIN_LAYERS = {  # chart layer numbers on the "approach" and "coastal" chart scal
 PASSES = [("0.5 m", dict(min_height_m=0.5, max_length_m=60, max_width_m=25)),
           ("0.3 m", dict(min_height_m=0.3, max_length_m=25, max_width_m=12))]  # backup: tight boat-sized blobs
 EDGE_BUFFER_M, PIN_SKIP_M, RIM_M, CARDS_PER_SURVEY = 12, 100, 100, 3
+NOTHING = "nothing_survived.txt"  # left in results\<ID>\ when a finished hunt kept no hits (hunt.py reads it)
 TOP_N, MERGE_DIST_M = 10, 25  # same as hunt_tiled's defaults
-MAX_CELLS, TILE_PX, OVERLAP_M =120_000_000, 6000, 300  # maps bigger than this get scanned in overlapping tiles
+# maps bigger than this get scanned in overlapping tiles; hunting needs ~45 bytes a square, so 11M stays under ~0.5 GB
+MAX_CELLS, TILE_PX, OVERLAP_M = 11_000_000, 3000, 300
 REF = ("H13283 charted wreck", 29.329587, -84.917205,
        "data/H13283/H13283_MB_2m_MLLW_1of1.bag", "data/H13283/H13283_MBAB_2m_400kHz_1of1.tif")
 ROUND = {"lat": 6, "lon": 6, "bump_height_m": 2, "depth_m": 1, "length_m": 0, "width_m": 0, "dist_to_known_m": 0}
@@ -134,6 +136,9 @@ def fetch(url, bbox):
         data = json.load(r)
     if "error" in data:
         raise RuntimeError(f"{url}: {data['error']}")
+    if data.get("exceededTransferLimit") or data.get("properties", {}).get("exceededTransferLimit"):
+        raise RuntimeError(f"{url}: the server cut the list short (too many items in this box), "
+                           "so some known spots would be missing")
     return gpd.GeoDataFrame.from_features(data["features"], crs="EPSG:4326")
 
 
@@ -206,8 +211,6 @@ def hunt_survey(sid, data_dir, results_dir, ref):
     outs = [outline(p) for p in pieces]
     area = gpd.GeoSeries([unary_union([o.to_crs(outs[0].crs).iloc[0] for o in outs])], crs=outs[0].crs)
     pins = fetch_pins(area.buffer(RIM_M), data_dir / sid / "wrecks")
-    for old in (results_dir / sid).glob("card_*.png"):
-        old.unlink()  # cards from an earlier run would no longer match the new list (even if it's empty)
     for label, knobs in PASSES:
         print(f"  --- {label} pass")
         out = results_dir / sid / f"pass_{label.split()[0]}"
@@ -221,7 +224,11 @@ def hunt_survey(sid, data_dir, results_dir, ref):
         top = found[0] if len(pieces) == 1 else merge_ranked(found, MERGE_DIST_M, TOP_N)
         if len(top):
             break
+    for old in (results_dir / sid).glob("card_*.png"):
+        old.unlink()  # only now: a hunt that crashed above keeps its old cards (its old rows stay in the master list)
+    (results_dir / sid / NOTHING).unlink(missing_ok=True)
     if not len(top):
+        (results_dir / sid / NOTHING).write_text("This survey was hunted and no hit survived the filters.\n")
         return pd.DataFrame()
     top = top.round(ROUND)
     top.insert(0, "pass", label)
@@ -253,7 +260,9 @@ def batch(surveys, data_dir=Path("data"), results_dir=Path("results"), ref=REF):
     keep = [f for f in [old[~old["survey"].isin(done)], *hits] if not f.empty]  # empty frames turn ranks into 1.0
     master = pd.concat(keep, ignore_index=True) if keep else old.iloc[0:0]
     master_csv.parent.mkdir(parents=True, exist_ok=True)
-    master.to_csv(master_csv, index=False)
+    part = master_csv.with_name(master_csv.name + ".part")
+    master.to_csv(part, index=False)
+    part.replace(master_csv)  # a crash mid-write can't leave a cut-off master list
     print(f"\nMaster list: {len(master)} hits in {master_csv}" + (f". FAILED: {', '.join(failed)}" if failed else ""))
     return master, failed
 

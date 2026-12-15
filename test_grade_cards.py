@@ -51,10 +51,14 @@ with tempfile.TemporaryDirectory() as d:
     for name in ("H1/card_1.png", "H2/card_2.png", "H3/card_3.png"):
         (d / name).parent.mkdir(parents=True, exist_ok=True)
         Image.new("RGB", (2000, 1500), "navy").save(d / name)
+    (d / "card_grades.csv").write_text("card,tag,reason,model,graded_on\n"
+                                       "H3/card_3.png,Coral/Rock,Lumpy.,old-model,2026-01-01\n", encoding="utf-8")
     rows = grade_cards.run(["H1/card_1.png", "H2/card_2.png", str(d / "H3/card_3.png")], out=d / "card_grades.csv")
     assert [r["tag"] for r in rows] == ["Likely Hull", "Unclear", "Unclear"], rows
     assert rows[2]["card"] == "H3/card_3.png" and rows[2]["reason"].startswith("Grading failed"), rows[2]
     assert rows[0]["reason"] == "Straight sides and a sharp shadow." and rows[0]["model"] == "fake-vision-7b", rows
+    saved = (d / "card_grades.csv").read_text(encoding="utf-8")
+    assert "H3/card_3.png,Coral/Rock,Lumpy.,old-model" in saved and "Grading failed" not in saved, saved  # kept
     img = seen[0]["messages"][0]["content"][1]["image_url"]["url"]
     assert img.startswith("data:image/png;base64,") and seen[0]["model"] == "fake-vision-7b"
     assert "TOP row" in seen[0]["messages"][0]["content"][0]["text"]

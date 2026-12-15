@@ -99,7 +99,9 @@ def auto_candidates(rows, n=AUTO_TOP, skip_m=50):
         return (-1 if s != s else s, 0 if h != h else h)
     for r in sorted(rows, key=score, reverse=True):
         lat, lon = num(r["lat"]), num(r["lon"])
-        if r.get("known_within_1km") == "True" or any(
+        known = num(r.get("nearest_known_m")) <= 1000 or "True" in (  # any --radius check_hits was run with
+            v for k, v in r.items() if k.startswith("known_within_"))
+        if known or any(
                 abs(lat - a) * 111_320 < skip_m and abs(lon - b) * 101_000 < skip_m for a, b in pinned):
             continue
         card = rel(r.get("card"))

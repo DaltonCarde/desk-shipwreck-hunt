@@ -112,22 +112,29 @@ def run(cards, out=RESULTS / "card_grades.csv", model=None):
     base = api_url()
     model = pick_model(base, model)
     print(f"Grading {len(cards)} cards with {model} at {base}")
-    rows = []
+    rows, failed = [], set()
     for c in cards:
         try:
             tag, reason = grade(RESULTS / c, base, model)
         except (OSError, ValueError) as e:  # one bad card or timeout doesn't lose the others
             tag, reason = "Unclear", f"Grading failed: {str(e)[:150]}"
+            failed.add(c)
         print(f"  {c}: {tag} - {reason}")
         rows.append(dict(card=c, tag=tag, reason=reason, model=model, graded_on=date.today().isoformat()))
+    graded = [r for r in rows if r["card"] not in failed]  # a failed try never replaces an earlier good grade
     old = []
     if Path(out).exists():  # keep earlier grades for cards not regraded this time
         with open(out, newline="", encoding="utf-8") as f:
-            old = [r for r in csv.DictReader(f) if r["card"] not in set(cards)]
-    with open(out, "w", newline="", encoding="utf-8") as f:
+            old = [r for r in csv.DictReader(f) if r["card"] not in {g["card"] for g in graded}]
+    part = Path(f"{out}.part")
+    with open(part, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, ["card", "tag", "reason", "model", "graded_on"])
         w.writeheader()
-        w.writerows(old + rows)
+        w.writerows(old + graded)
+    part.replace(out)
+    if failed:
+        print(f"{len(failed)} card(s) failed and kept their earlier grade. Is LM Studio running with a vision "
+              "model (one that can see pictures) loaded?")
     print(f"Saved {out}. Run make_index.py to show the grades on the page.")
     return rows
 

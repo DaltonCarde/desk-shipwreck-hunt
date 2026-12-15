@@ -59,5 +59,23 @@ with tempfile.TemporaryDirectory() as d:
     except ValueError as e:
         assert "MGD77T" in str(e)
 
+    # an old cruise with a reading every 250 m: every reading stands alone, so it must warn instead of a quiet "0"
+    xs = X0 + np.arange(0, 20_000, 250.0)
+    la, lo = latlon(xs, np.full_like(xs, Y0))
+    pd.DataFrame({"SURVEY_ID": "OLD", "LAT": la, "LON": lo, "MAG_TOT": 47_000.0, "MAG_RES": ""}).to_csv(
+        d / "sparse.m77t", sep="\t", index=False)
+    import contextlib
+    import io
+    import warnings
+    out = io.StringIO()
+    os.chdir(d)
+    try:
+        with contextlib.redirect_stdout(out), warnings.catch_warnings():
+            warnings.simplefilter("error")  # no "Mean of empty slice" noise
+            run([d / "sparse.m77t"], d / "mag_sparse.csv", d / "hits.csv")
+    finally:
+        os.chdir(here)
+    assert "NOTE: 80 run(s) have readings more than" in out.getvalue(), out.getvalue()
+
 print("SELF-TEST PASSED: found the iron dipole once, ignored the wide rock hump, the glitch and the quiet line, "
       "matched it to the nearby depth hit, and refused a bad file.")

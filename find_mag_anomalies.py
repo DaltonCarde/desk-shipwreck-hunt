@@ -60,10 +60,12 @@ def add_xy(t, crs):
 
 def spikes_on_line(line):
     """Short strong wiggles on one straight run of readings (a DataFrame with x, y, mag)."""
+    if len(line) < 10:
+        return []
     step = np.hypot(np.diff(line.x), np.diff(line.y))
     s = np.r_[0, np.cumsum(step)]
     spacing = float(np.median(step))
-    if len(line) < 10 or spacing <= 0:
+    if spacing <= 0:
         return []
     r = line.mag.to_numpy() - ndimage.median_filter(line.mag.to_numpy(), size=int(BACKGROUND_M / spacing) | 1,
                                                     mode="nearest")
@@ -128,7 +130,7 @@ def run(paths, out="results/mag_anomalies.csv", hits_csv="results/master_hits_ch
     anoms.to_csv(out, index=False)
 
     coarse = tracks.groupby("line").apply(lambda l: np.median(np.hypot(np.diff(l.x), np.diff(l.y))) if len(l) > 1
-                                          else np.nan, include_groups=False)
+                                          else np.inf, include_groups=False)  # a lone reading: gaps on both sides
     print(f"Read {len(tracks)} readings on {tracks.line.nunique()} straight runs from {len(paths)} file(s).")
     if (coarse > COARSE_M).any():
         print(f"NOTE: {int((coarse > COARSE_M).sum())} run(s) have readings more than {COARSE_M} m apart: "

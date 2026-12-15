@@ -67,6 +67,7 @@ if __name__ == "__main__":
             return gpd.GeoDataFrame(geometry=[], crs="EPSG:4326")
 
         real_download = run_batch.download
+        real_fetch = run_batch.fetch
         run_batch.fetch, run_batch.remote_files, run_batch.download = fake_fetch, offline, offline
         a_lon, a_lat = to_lonlat(t, 100, 100)
         ref = ("fake reference boat", a_lat, a_lon, str(depth1), str(sonar1))
@@ -100,6 +101,7 @@ if __name__ == "__main__":
         master, _ = run_batch.batch(["H99999"], data, results, ref)
         assert sorted(master["survey"]) == ["H99998", "H99998"], f"H99999 rows should be gone:\n{master}"
         assert not list((results / "H99999").glob("card_*.png")), "old H99999 report cards were left behind"
+        assert (results / "H99999" / run_batch.NOTHING).exists(), "a finished empty hunt must say so for hunt.py"
 
         # a survey in two overlapping map pieces: both get hunted, a hull in the overlap counts once
         s4 = data / "H99996"
@@ -158,6 +160,17 @@ if __name__ == "__main__":
             run_batch.urllib.request.urlopen = lambda url, timeout: FakeReply(b"1234567890")
             real_download("http://x/full.tif", data / "full.tif")
             assert (data / "full.tif").read_bytes() == b"1234567890"
+        finally:
+            run_batch.urllib.request.urlopen = real_urlopen
+
+        # a map server that stops at its row limit must not pass for "these are all the known spots"
+        run_batch.urllib.request.urlopen = lambda *a, **k: io.BytesIO(
+            b'{"type": "FeatureCollection", "features": [], "properties": {"exceededTransferLimit": true}}')
+        try:
+            real_fetch("https://example.test/layer", (0, 0, 1, 1))
+            raise AssertionError("a cut-off pin list must stop the hunt")
+        except RuntimeError as e:
+            assert "cut the list short" in str(e)
         finally:
             run_batch.urllib.request.urlopen = real_urlopen
     print("\nSELF-TEST PASSED: batch found the boats, used the backup pass, skipped pins, made report cards, "

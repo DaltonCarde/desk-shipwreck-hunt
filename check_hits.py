@@ -211,6 +211,8 @@ def main(argv=None):
     if not Path(a.hits).exists():
         sys.exit(f"Can't find the hit list: {a.hits}")
     hits = pd.read_csv(a.hits)
+    if hits.empty:
+        sys.exit(f"No hits to check yet in {a.hits}: nothing saved.")
     if not {"survey", "pass", "rank", "lat", "lon"} <= set(hits.columns):
         sys.exit(f"{a.hits} needs survey, pass, rank, lat and lon columns (like run_batch.py makes).")
     km = f"{a.radius / 1000:g}km"

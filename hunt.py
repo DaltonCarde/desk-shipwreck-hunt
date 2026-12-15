@@ -24,7 +24,7 @@ import find_mag_anomalies
 import grade_cards
 from check_hits import SURVEYS, gather, main as check_main, survey_text
 from make_index import build
-from run_batch import batch
+from run_batch import NOTHING, batch
 
 MASTER, CHECKED = Path("results/master_hits.csv"), Path("results/master_hits_checked.csv")
 
@@ -72,7 +72,7 @@ def hits_inside(csv, lat, lon, radius_m):
 def run(lat, lon, radius_m, rehunt=False, dry_run=False, grade=False, max_surveys=3):
     found = surveys_in(lat, lon, radius_m)
     done = set(pd.read_csv(MASTER).survey) if MASTER.exists() else set()
-    done |= {s[0] for s in found if (MASTER.parent / s[0]).is_dir()}  # hunted but nothing survived
+    done |= {s[0] for s in found if (MASTER.parent / s[0] / NOTHING).exists()}  # finished, but nothing survived
     todo = [s for s in found if rehunt or s[0] not in done]
     now = {s[0] for s in todo[:max_surveys]}
     print(f"{len(found)} NOAA survey(s) with a depth map inside {radius_m:g} m of {lat}, {lon}:")
@@ -87,7 +87,7 @@ def run(lat, lon, radius_m, rehunt=False, dry_run=False, grade=False, max_survey
         _, failed = batch([s[0] for s in todo[:max_surveys]])
         if failed:
             print(f"These surveys failed and were skipped: {', '.join(failed)}")
-    if not MASTER.exists():
+    if not MASTER.exists() or pd.read_csv(MASTER).empty:
         print("No hits yet anywhere, so there is nothing to fact-check.")
         return pd.DataFrame()
     check_main([])
