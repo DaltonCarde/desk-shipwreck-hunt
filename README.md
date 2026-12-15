@@ -1,92 +1,172 @@
-# Desk Shipwreck Hunt: Tampa Bay Starter
+# 🚢 Desk Shipwreck Hunt
 
-**The big idea:** NOAA has already mapped the seafloor with sonar. A sunken boat shows up as a small, sharp
-bump on the seafloor. NOAA also keeps a list of wrecks it already knows about. So:
+**Hunt for uncharted shipwrecks from your desk, using free NOAA seafloor maps and a little Python.**
 
-> bumps on the seafloor − bumps that are already known = **mystery bumps worth a closer look**
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+![No API keys](https://img.shields.io/badge/API%20keys-none%20needed-brightgreen)
+![Self-tests: 9](https://img.shields.io/badge/self--tests-9%20offline-brightgreen)
 
-Everything here is free. No paid accounts, no API keys.
+NOAA ships have already mapped huge parts of the seafloor with sonar. A sunken boat shows up as a small,
+sharp bump on those maps, and as a bright echo with a dark shadow on sonar pictures. NOAA also keeps lists of
+the wrecks it already knows about. So:
 
----
+> **bumps on the seafloor − wrecks that are already known = mystery spots worth a closer look**
 
-## Step 0: Pick your starter patch
+Everything here is free: no paid accounts, no API keys, no cloud. It runs on an ordinary Windows PC.
 
-Use a small box just west of **Egmont Key**, at the mouth of Tampa Bay. It's about 5 km × 5 km:
-
-| Edge  | Value |
-|-------|-------|
-| North | 27.62 |
-| South | 27.57 |
-| West  | -82.90 |
-| East  | -82.85 |
-
-Why so small? Sonar maps are huge. A small box keeps your computer fast and happy.
-
-**Good news, we already checked:** NOAA has 7 detailed surveys touching this box. The best one is
-**H13177, "6 NM West of Egmont Key"**, mapped in 2019 with modern multibeam sonar. It sits right on top
-of the box.
+> [!IMPORTANT]
+> **Look, don't touch.** Many wrecks are protected by law, and some are war graves. This project is for
+> finding and studying wrecks on maps only. See [Be a good wreck hunter](#-be-a-good-wreck-hunter).
 
 ---
 
-## Step 1: Download the seafloor map (Sheet 1)
+## 📖 Contents
 
-**Shortcut, straight to the file:** Make a folder called `data` inside this project folder. Then download
-this file from survey H13177's folder at
-https://data.ngdc.noaa.gov/platforms/ocean/nos/coast/H12001-H14000/H13177/BAG/ and put it in `data`:
+- [How it works](#-how-it-works)
+- [What's in the box](#-whats-in-the-box)
+- [Quick start](#-quick-start)
+- [Your first hunt: Tampa Bay](#-your-first-hunt-tampa-bay)
+- [More ways to hunt](#-more-ways-to-hunt)
+- [Is it a boat?](#-is-it-a-boat-or-just-a-rock-coral-or-sand)
+- [Known limits](#-known-limits-help-welcome)
+- [Be a good wreck hunter](#-be-a-good-wreck-hunter)
+- [Contributing](#-contributing)
 
-- `H13177_MB_1m_MLLW_1of2.bag` (264 MB, 1-meter squares, covers the whole survey)
+---
 
-> **Why "MLLW"?** It means depths are measured from average low tide, the same way nautical charts
-> do it. Skip the "Ellipsoid" twins.
+## 🔍 How it works
 
-**Bonus files in the same survey folder** (handy later, for Step 6):
+```mermaid
+flowchart LR
+    A["NOAA depth map<br/>(BAG / GeoTIFF / LiDAR)"] --> B["Find boat-sized bumps"]
+    C["NOAA sonar picture<br/>(side-scan / backscatter)"] --> D["Find echo + shadow pairs"]
+    B --> E["Fact-check: chart pins,<br/>FWC reefs, old AWOIS list"]
+    D --> E
+    E --> F["Report cards +<br/>results page"]
+```
+
+1. **Find bumps.** Every spot on the depth map is asked: "Do you stick up clearly above the floor around
+   you, and are you about the size of a boat?" Big gentle hills and long sand ridges fail. Boat-sized lumps pass.
+2. **Find sonar targets.** On sonar pictures, a solid object makes a bright echo, then a black shadow
+   behind it where no sound reaches. The finder looks for that pair.
+3. **Fact-check.** Anything near a charted wreck, an artificial reef or an old wreck record is marked
+   as known. What's left gets a `boat_score` from 0 to 100.
+4. **Look closer.** Each top spot gets a **report card**: a close-up of the depth map and the sonar picture,
+   side by side with a known wreck for comparison. Everything lands on one page you can double-click.
+
+---
+
+## 🧰 What's in the box
+
+| Script | What it does |
+|--------|--------------|
+| `hunt.py` | **One command:** finds NOAA surveys in a circle, hunts them, fact-checks, and rebuilds the results page |
+| `run_batch.py` | Downloads and hunts whole surveys by name (`H13287 H13283 ...`) |
+| `find_bumps.py` | Finds boat-sized bumps on one depth map and skips known wrecks |
+| `find_sonar_targets.py` | Finds bright-echo + dark-shadow pairs on sonar pictures |
+| `inspect_bump.py` | Draws a close-up report card of one spot |
+| `check_hits.py` | Fact-checks every hit against chart pins, reefs and old wreck records; adds `boat_score` |
+| `make_index.py` | Builds `results\index.html`: favorites, top hits, a searchable table and a command cheat sheet |
+| `find_mag_anomalies.py` | Finds iron "spikes" in free magnetometer ship lines |
+| `grade_cards.py` | Optional: a local AI on your own PC gives each report card a second opinion |
+| `depth_io.py` | Shared helper that opens every kind of depth map |
+| `test_*.py` | Nine quick offline self-tests with fake seafloors (no downloads) |
+
+---
+
+## ⚡ Quick start
+
+You need **Windows**, **Python 3.12** and about **1 GB of free memory**. Open **PowerShell** in this folder.
+
+**1. Make a private toolbox for this project:**
+
+```powershell
+py -3.12 -m venv .venv
+```
+
+**2. Put the tools in it** (takes a few minutes):
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+**3. Check that everything works** with a fake seafloor (no downloads needed):
+
+```powershell
+.\.venv\Scripts\python.exe test_find_bumps.py
+```
+
+If you see **SELF-TEST PASSED**, you're ready.
+
+**4. See which NOAA surveys cover a spot** (this example circle is around a known, charted wreck):
+
+```powershell
+.\.venv\Scripts\python.exe hunt.py --lat 27.538056 --lon -82.869908 --radius 5000 --dry-run
+```
+
+Leave out `--dry-run` to really hunt: it downloads the maps, hunts them, fact-checks every hit, makes report
+cards and rebuilds `results\index.html`. Add `--grade` to let a local AI grade the cards.
+
+> [!NOTE]
+> Python 3.12 is used on purpose. Newer versions can be too new for some of the map tools.
+
+---
+
+## 🗺️ Your first hunt: Tampa Bay
+
+Want to see each step by hand? This walk-through hunts a small box just west of **Egmont Key**, at the
+mouth of Tampa Bay. It uses survey **H13177** ("6 NM West of Egmont Key"), mapped in 2019 with modern
+multibeam sonar.
+
+| Edge | North | South | West | East |
+|------|-------|-------|------|------|
+| Value | 27.62 | 27.57 | -82.90 | -82.85 |
+
+The box is about 5 km × 5 km. Sonar maps are huge, and a small box keeps your computer fast and happy.
+
+### Step 1: Download the seafloor map
+
+Make a folder called `data`. Download this file from
+[H13177's BAG folder](https://data.ngdc.noaa.gov/platforms/ocean/nos/coast/H12001-H14000/H13177/BAG/) and put it there:
+
+- `H13177_MB_1m_MLLW_1of2.bag` (264 MB, 1-meter squares)
+
+> [!TIP]
+> **What's a BAG file?** A grid of depth numbers, like a giant spreadsheet where every square says
+> "the seafloor here is 9.4 meters deep." **MLLW** means depths are measured from average low tide, the
+> same way nautical charts do it. Skip the "Ellipsoid" twins.
+
+Handy extras in the same survey folder:
 
 | Folder | File | What it is |
 |--------|------|------------|
 | `DR/` | `H13177_DR.pdf` (18 MB) | The crew's **report**: what they found and checked |
-| `TIFF/` | `H13177_SSSAB_1m_455kHz_1of2.tiff` (224 MB) | A **side-scan sonar picture**, almost like a black-and-white photo of the seafloor |
+| `TIFF/` | `H13177_SSSAB_1m_455kHz_1of2.tiff` (224 MB) | A **side-scan sonar picture**, almost like a black-and-white photo taken with sound |
 
-**Or click your way there** (good practice for picking other places later):
+<details>
+<summary><b>Pick a different place by clicking around NOAA's map</b></summary>
 
-1. Go to **NOAA's Bathymetric Data Viewer**: https://www.ncei.noaa.gov/maps/bathymetry/
-2. Zoom in to Tampa Bay and find Egmont Key (the small island at the bay mouth).
-3. In the layer list, turn on **NOS Hydrographic Surveys** and **BAG** (the shaded-relief one).
-   - Colored patches = places a NOAA ship mapped the seafloor up close.
-4. Use the **select/identify tool** to draw a box over your starter patch.
-5. You'll see a list of surveys. Pick one that **has BAG files**. Newer surveys (names starting with
-   **H12** or **H13**) are usually the sharpest.
-6. Download **one** `.bag` file that covers your box. Choose the **smallest number in meters**
-   (like `1m` or `2m`) you can find, because smaller numbers mean a sharper picture.
-7. Make a folder called `data` inside this project folder and put the file there.
+1. Open **NOAA's Bathymetric Data Viewer**: https://www.ncei.noaa.gov/maps/bathymetry/
+2. Zoom to your spot.
+3. In the layer list, turn on **NOS Hydrographic Surveys** and **BAG**. Colored patches are places a NOAA
+   ship mapped the seafloor up close.
+4. Use the **select/identify tool** to draw a box over your spot.
+5. Pick a survey that **has BAG files**. Newer surveys (names starting with **H12** or **H13**) are usually
+   the sharpest.
+6. Download **one** `.bag` file. Pick the **smallest number in meters** (`1m`, `2m`): smaller means sharper.
 
-> **What's a BAG file?** It's a grid of depth numbers, like a giant spreadsheet where every square
-> says "the seafloor here is 9.4 meters deep."
+NOAA's buttons move around now and then. If something has a slightly different name, look for the closest match.
 
-> The buttons on NOAA's site get moved around now and then. If something has a slightly different
-> name, look for the closest match.
+**No BAG?** NOAA's **BlueTopo** maps are GeoTIFFs and work too: https://nauticalcharts.noaa.gov/data/bluetopo.html.
+They're blurrier, so you'll only spot big wrecks.
 
-**Backup plan:** If you can't find a BAG, NOAA's **BlueTopo** maps are GeoTIFF files (`.tif`) and work too:
-https://nauticalcharts.noaa.gov/data/bluetopo.html. They're blurrier, so you'll only spot big wrecks.
+</details>
 
----
+### Step 2: Download the known wrecks
 
-## Step 2: Download the known wrecks (Sheet 2)
-
-NOAA retired its old wreck database (AWOIS). The up-to-date list now lives in **ENC Direct**.
-
-1. Go to **ENC Direct to GIS**: https://encdirect.noaa.gov/
-2. Zoom to the same spot near Egmont Key.
-3. Choose the **Approach** or **Harbor** map group. These are the detailed ones near the bay.
-4. Open the **Extract / Download data** tool and draw a box a little **bigger** than your patch.
-   Bigger is better here, because you want wreck pins just outside your box too.
-5. Tick the layers for **Wrecks** and **Obstructions**.
-6. Pick **Shapefile** as the format and download the zip.
-7. Unzip it into `data\wrecks`. You'll see files ending in `.shp`. Those are the ones you need.
-
-> **What's a shapefile?** It's a list of map pins. Each pin is one known wreck or obstruction.
-
-**Shortcut, no clicking:** these three commands ask ENC Direct for the pins around the box and save
-them as map files. Run them in PowerShell from this folder:
+The up-to-date list of charted wrecks lives in NOAA's **ENC Direct**. These commands ask it for the wreck
+and obstruction pins around the box and save them as map files:
 
 ```powershell
 New-Item -ItemType Directory -Force data\wrecks
@@ -104,306 +184,270 @@ Invoke-WebRequest "https://encdirect.noaa.gov/arcgis/rest/services/encdirect/enc
 Invoke-WebRequest "https://encdirect.noaa.gov/arcgis/rest/services/encdirect/enc_approach/MapServer/161/query?geometry=-82.92,27.55,-82.83,27.64&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&f=geojson" -OutFile data\wrecks\obstruction_areas.geojson
 ```
 
-**What's in there** (checked December 2026): **1** "dangerous wreck", **14** obstruction pins, and
-**5** obstruction areas. One of the areas is a **fish haven**, which is an artificial reef. One pin is
-named **DtoN11**, short for "danger to navigation," a spot a survey crew reported.
+In December 2026 that gave **1** dangerous wreck, **14** obstruction pins and **5** obstruction areas
+(one is a **fish haven**, an artificial reef).
 
----
+<details>
+<summary><b>Or download the pins by clicking</b></summary>
 
-## Step 3: Set up Python (one time only)
+1. Open **ENC Direct to GIS**: https://encdirect.noaa.gov/
+2. Zoom to the same spot and choose the **Approach** or **Harbor** map group.
+3. Open **Extract / Download data** and draw a box a little **bigger** than your patch, so you also catch
+   pins just outside it.
+4. Tick **Wrecks** and **Obstructions**, pick **Shapefile**, and download the zip.
+5. Unzip it into `data\wrecks`. The files ending in `.shp` are the ones you need.
 
-Open **PowerShell** in this folder and run these one at a time.
+</details>
 
-Make a private toolbox for this project:
+### Step 3: Hunt!
 
-```powershell
-py -3.12 -m venv .venv
-```
-
-Put the tools in the toolbox (takes a few minutes):
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-Check that everything works with a fake seafloor (no downloads needed):
-
-```powershell
-.\.venv\Scripts\python.exe test_find_bumps.py
-```
-
-If you see **SELF-TEST PASSED**, you're ready.
-
-> Python 3.12 is used on purpose. Your newer Python 3.15 is too new for some of these map tools.
-
----
-
-## Step 4: Hunt!
-
-If you used both shortcuts, run this. It's one long line:
+One long line:
 
 ```powershell
 .\.venv\Scripts\python.exe find_bumps.py data\H13177_MB_1m_MLLW_1of2.bag data\wrecks\wrecks.geojson data\wrecks\obstruction_points.geojson data\wrecks\obstruction_areas.geojson --box -82.90 27.57 -82.85 27.62
 ```
 
-If you clicked through ENC Direct instead, swap in your `.shp` file names.
+`--box` (west, south, east, north) tells the script to look only inside your patch. The whole survey is
+over 100 million squares, too much for most home computers at once.
 
-> **What's `--box`?** The survey file covers about 150 km², which is over 100 million squares, too much
-> for most home computers at once. `--box` tells the script to look **only inside your starter patch**.
-> To explore more later, move the box (west, south, east, north).
+**What it does:**
 
-**What the script does, in plain words:**
+1. Loads the seafloor map and the wreck pins onto the same map.
+2. Finds bumps that stick up at least 1 m and are narrower than 60 m.
+3. Throws out bumps within 100 m of a known wreck pin: those are already found.
+4. Ranks what's left by height and saves the top 10 in `results\`:
+   - `mystery_bumps.png`: a shaded seafloor picture, with yellow circles for mystery bumps and red X's for known wrecks
+   - `mystery_bumps.csv`: latitude, longitude, height and size of each bump
 
-1. **Loads the seafloor map** and the **wreck pins**, and puts them on the same map.
-2. **Looks for sharp bumps.** It asks every spot: "Do you stick up at least 1 meter higher than
-   the floor around you, and are you narrower than 60 meters?" Big gentle hills fail that test.
-   Boat-sized lumps pass.
-3. **Throws out bumps within 100 meters of a known wreck pin.** Those are already found.
-4. **Ranks what's left** by height and keeps the top 10.
-5. **Saves two files** in the `results` folder:
-   - `mystery_bumps.png`: a shaded seafloor picture. Yellow circles are mystery bumps and red X's
-     are known wrecks.
-   - `mystery_bumps.csv`: the top 10 with latitude, longitude, height, and length × width.
-
-**Knobs you can turn** (add them to the end of the command):
+<details>
+<summary><b>Knobs you can turn</b> (add them to the end of the command)</summary>
 
 | Knob | What it does | Default |
 |------|--------------|---------|
 | `--min-height 0.5` | Catch smaller bumps (and more junk) | 1 m |
 | `--min-distance 200` | Stay farther from known wrecks | 100 m |
-| `--max-length 80` | Skip bumps longer than this, measured halfway down from the top (long sand ridges are; `0` turns it off) | 60 m |
+| `--max-length 80` | Skip bumps longer than this (long sand ridges are), measured halfway down from the top. `0` turns it off | 60 m |
 | `--max-width 30` | Skip bumps wider than this, measured the same way | 25 m |
-| `--min-length 8` | Skip bumps shorter than this (1–2 square spikes are usually sonar noise). `0` turns it off | 6 m |
-| `--min-drop-sides 2` | Skip bumps that don't stand clearly above at least this many of their 4 sides (north, east, south, west). Stair-step ledges have high ground behind them. The seafloor's overall tilt is taken out first, so a boat lying on a slope still counts. `0` turns it off | 3 |
-| `--merge-dist 40` | Hits closer than this count as one object; keep the tallest (`0` turns it off) | 25 m |
-| `--window 100` | Search window: only things narrower than this count as "sticking up" | 60 m |
+| `--min-length 8` | Skip bumps shorter than this (1-2 square spikes are usually sonar noise). `0` turns it off | 6 m |
+| `--min-drop-sides 2` | Skip bumps that don't stand clearly above at least this many of their 4 sides. Stair-step ledges have high ground behind them. The seafloor's tilt is taken out first, so a boat on a slope still counts. `0` turns it off | 3 |
+| `--merge-dist 40` | Hits closer than this count as one object; the tallest is kept. `0` turns it off | 25 m |
+| `--window 100` | Only things narrower than this count as "sticking up" | 60 m |
 | `--top 25` | List more bumps | 10 |
 | `--box W S E N` | Only look inside this lon/lat box | whole file |
-| `--edge-buffer 10` | Skip bumps this close to an empty edge (sonar is noisiest at the edges; `0` turns it off) | 5 m |
+| `--edge-buffer 10` | Skip bumps this close to an empty edge, where sonar is noisiest. `0` turns it off | 5 m |
 
-**If the BAG file won't open:** open it in QGIS, right-click the layer, choose **Export → Save As…**,
-pick **GeoTIFF**, and run the script on that `.tif` file instead. (On this PC it opens fine, because
-the installed tools can read BAG files.)
+The settings that worked best on real surveys:
+`--max-length 60 --max-width 25 --min-length 6 --edge-buffer 12 --min-drop-sides 3 --merge-dist 25`.
 
----
+</details>
 
-## Step 5: Look at your bumps in QGIS
+### Step 4: Make a report card
 
-1. Install QGIS (free): https://qgis.org
-2. Drag your `.bag` (or `.tif`) file into QGIS.
-3. Go to **Layer → Add Layer → Add Delimited Text Layer**, pick `results\mystery_bumps.csv`, and set
-   **X = lon** and **Y = lat** with coordinate system **EPSG:4326**.
-4. Drag in your wreck `.shp` files too.
-5. Zoom in close on each mystery bump.
+`inspect_bump.py` draws an 80 m × 80 m close-up: the **depth map** on the left (with contour lines, a compass
+arrow, a scale bar and the object's measured size) and, optionally, the **sonar picture** on the right.
 
----
-
-## Step 5½: Make a close-up picture of one bump
-
-`inspect_bump.py` makes an 80 m × 80 m close-up of a bump. The left side shows the **depth map**, with
-contour lines, a compass arrow, a scale bar and the object's measured size. The right side (optional)
-shows the **sonar picture** of the same spot.
-
-Look at bump #3 from your list:
+Bump #3 from your list:
 
 ```powershell
 .\.venv\Scripts\python.exe inspect_bump.py data\H13177_MB_1m_MLLW_1of2.bag --csv results\mystery_bumps.csv --rank 3
 ```
 
-Look at any spot by latitude and longitude (**latitude first**), with a sonar picture next to it and a known
-wreck underneath for comparison:
+Any spot by latitude and longitude (**latitude first**), with a sonar picture and a known wreck underneath
+for comparison:
 
 ```powershell
 .\.venv\Scripts\python.exe inspect_bump.py data\H13177_MB_50cm_MLLW_2of2.bag --sidescan data\sidescan\H13177_SSSAB_1m_455kHz_1of2.tiff --at 27.538056 -82.869908 --name "#124" --compare 27.538082 -82.869977 --compare-name "DtoN1 (known wreck)"
 ```
 
-The picture is saved as `results\inspect_<name>.png`. Use `--width 150` to zoom out. For a variable-resolution (VR) BAG, `--res 1` or `--res 0.5` asks for finer squares (capped at the finest detail the file really has).
+The card is saved as `results\inspect_<name>.png`. Use `--width 150` to zoom out, and `--res 1` or
+`--res 0.5` for finer squares on variable-resolution (VR) maps.
 
-**Where do sonar pictures come from?** Each survey's folder on NOAA's site has one of these:
-- `TIFF/` holds **side-scan** pictures, like a black-and-white photo taken with sound.
-- `MBAB/` holds **backscatter** pictures, which show how hard or soft the seafloor is. Metal and rock
-  show up bright.
+> [!TIP]
+> **A real object shows up in both pictures.** A bump in the depth map with nothing in the sonar picture
+> is usually bad data. Sonar pictures live in each survey's `TIFF/` folder (**side-scan**) or `MBAB/`
+> folder (**backscatter**, which shows hard things like metal and rock as bright).
 
-**How to read the pair:** a real object shows up in **both** pictures. A bump that's only in the depth map,
-with nothing in the sonar picture, is usually bad data.
+### Step 5: Look around in QGIS (optional)
 
----
+1. Install [QGIS](https://qgis.org) (free) and drag in your `.bag` file.
+2. **Layer → Add Layer → Add Delimited Text Layer**, pick `results\mystery_bumps.csv`, and set
+   **X = lon**, **Y = lat**, coordinate system **EPSG:4326**.
+3. Drag in your wreck files too, and zoom in on each mystery bump.
 
-## Step 6: Is it a boat, or just a rock, coral, or sand?
-
-Most bumps will turn out to be natural. That's normal. Here's how to tell them apart:
-
-| It's probably… | If it looks like… |
-|----------------|-------------------|
-| 🚢 **A boat hull** | **Long and straight-sided**, with a pointy or boxy end. Usually 15–100 m long and 2–6 m tall. Often has a **scoured dip** (a moat) dug around it by currents, and sometimes **scattered debris** nearby. |
-| 🪨 **A rock or ledge** | Lumpy and **uneven**, with no straight lines. Often part of a longer ridge. |
-| 🪸 **A coral head** | **Round blobs**, often in **clusters** of several. |
-| 🏖️ **Sand ripples or waves** | **Rows** of bumps that **repeat**, evenly spaced and parallel, like a washboard. |
-| 🏗️ **An artificial reef** | Very common near Tampa Bay! Counties sink old boats, concrete, and bridge pieces on purpose to make fish habitat. Check the **Florida FWC artificial reef locations** list before getting excited. |
-
-**More ways to double-check:**
-
-- **Change the sun.** In QGIS, set the layer to Hillshade and change the light direction. Straight
-  edges pop out from some angles.
-- **Measure it.** Use QGIS's ruler tool. A 300-meter-long bump is not a boat.
-- **Read the survey's report.** Every NOAA survey comes with a **Descriptive Report** (a PDF, on the
-  same Data Viewer page). The ship's crew often lists features they checked out.
-- **Compare years.** If two surveys from different years cover the same spot, check both. Sand moves
-  over time, but a wreck stays put.
-- **Check the nautical chart.** NOAA's online chart viewer may show a small symbol that didn't make
-  it into your download.
-
-## Be a good wreck hunter
-
-Many Florida wrecks are **protected by law**. Shipwrecks in Florida state waters belong to the state,
-and some are war graves. Finding a wreck on a map is great. **Don't dive it and take things.** If you
-think you've found something real, report it to the **Florida Bureau of Archaeological Research**.
-Old abandoned wrecks in state waters are also covered by the federal **Abandoned Shipwreck Act** (1987).
-
-**Keep your finds private.** Your hits and favorites live in `results\` (and pinned spots in
-`results\favorites.json`), which `.gitignore` keeps out of git. Don't post exact positions of possible
-uncharted wrecks online: share the tool, not the treasure map.
+If a BAG won't open in Python, open it in QGIS, right-click the layer, **Export → Save As… → GeoTIFF**,
+and hunt the `.tif` instead.
 
 ---
 
-## Next hunts: fresh ground with no stripes
+## 🧭 More ways to hunt
 
-**Watch out for this trick:** "complete coverage" in a report doesn't always mean the **depth map** is
-complete. In H13177, "complete coverage" meant **side-scan** covered everything while the multibeam ran in
-stripes. Look for **"complete coverage MBES"** or **"complete coverage multibeam"**. MBES means multibeam.
-
-These three 2019 surveys sit next to each other **13–19 miles south of Cape St. George** (off Apalachicola).
-Each report says "complete coverage multibeam", and the coastal charts show **no fish havens** inside them.
-None is in a ship channel. Each one's folder is at
-`https://data.ngdc.noaa.gov/platforms/ocean/nos/coast/H12001-H14000/<SURVEY>/`.
-
-| Survey | Depth map (`BAG/`) | Sonar picture (`MBAB/`) | Known wrecks inside |
-|--------|--------------------|-------------------------|---------------------|
-| **H13284** (16 mi S of Cape St. George) | `H13284_MB_2m_MLLW_2of2.bag` (161 MB) | `H13284_MBAB_1m_GoLiberty_400kHz_1of1.tif` (164 MB) | 0 (the charted wreck at 29.40326, -85.01341 sits just outside the mapped area). A crew-found obstruction at 29.399307, -84.960940 is inside. |
-| **H13287** (13 mi S of St. George Island) | `H13287_MB_2m_MLLW_2of2.bag` (242 MB) | `H13287_MBAB_1m_MV_GoLiberty_Pelagos_400kHz_1of1.tif` (238 MB) | 0 |
-| **H13283** (19 mi S of Cape St. George) | `H13283_MB_2m_MLLW_1of1.bag` (188 MB) | `H13283_MBAB_2m_400kHz_1of1.tif` (42 MB) | 1, at 29.329587, -84.917205 (4.2 m tall, found in 2019). **Great for comparing!** |
-
-Good to know:
-- These maps use **2 m squares**, so they're blurrier than H13177's 50 cm patch. Boats shorter than about
-  15 m may look like a smudge, so lower `--min-height` to around `0.5`.
-- Use `--box` to pick a starter patch about 5 km wide, just like before.
-- Fetch wreck pins with the same ENC Direct commands, but use `enc_coastal` in place of `enc_approach`,
-  and change the box numbers to match the survey.
-- Check the **FWC artificial reef list** too. Not every reef is on the charts.
-
-### Hunt many surveys at once: `run_batch.py`
+### Hunt many surveys at once
 
 ```powershell
 .\.venv\Scripts\python.exe run_batch.py H13287 H13283
 ```
 
-For each survey it does everything above by itself:
+For each survey it:
+
 1. Downloads the depth map and sonar picture into `data\<SURVEY>\` (skipped if they're already there).
-2. Traces the survey's **real** mapped outline and grabs chart pins and FWC reefs inside it (plus 100 m).
-3. Hunts at 0.5 m (no longer than 60 m, no wider than 25 m, 12 m from empty edges, 100 m from pins).
-   If nothing survives, it tries once more at 0.3 m for tight boat-sized blobs (25 m × 12 m).
-   A huge map (like a skinny diagonal strip inside a giant rectangle) is cut into overlapping tiles,
-   empty tiles are skipped, and the same bump seen by two tiles is counted once.
-4. Makes a report card for up to 3 hits per survey (`results\<SURVEY>\card_<rank>.png`), with
-   H13283's charted wreck underneath for comparison. Download H13283 once for that.
-5. Adds every hit to **`results\master_hits.csv`**, with the survey and the pass it came from.
-   Running a survey again replaces only its own rows.
+2. Traces the survey's **real** mapped outline and grabs chart pins and FWC reefs inside it.
+3. Hunts at 0.5 m with the best settings. If nothing survives, it tries once more at 0.3 m for tight,
+   boat-sized blobs. Huge maps are scanned in overlapping tiles so they fit in memory.
+4. Makes report cards for up to 3 hits per survey (`results\<SURVEY>\card_<rank>.png`).
+5. Adds every hit to `results\master_hits.csv`. Running a survey again replaces only its own rows.
 
----
+> [!WARNING]
+> **"Complete coverage" doesn't always mean a complete depth map.** In some surveys only the side-scan
+> covered everything while the multibeam ran in stripes. In the survey's report (the `DR/` PDF), look for
+> **"complete coverage MBES"** or **"complete coverage multibeam"**.
 
-## Shallow spots: airplane LiDAR maps (beaches, inlets, passes)
-
-Ships can't map water only 1-10 m deep very well, so for beaches and passes NOAA and the Army Corps fly an
-airplane with a green laser that sees through clear water. These "topobathy" maps cover land **and** shallow
-seafloor in one picture, usually with 1 m squares.
-
-**Where to get them (free):**
-1. **NOAA Data Access Viewer:** https://coast.noaa.gov/dataviewer/ → Elevation → draw a box over your spot
-   (Egmont Key and the Tampa Bay passes, Destin, the Treasure Coast...) → pick a dataset with **"Topobathy"**
-   and **"DEM"** in its name (for example "2022 USACE NCMP Topobathy Lidar DEM: Gulf Coast (FL)").
-   When it asks how you want it: **GeoTIFF**, **UTM**, horizontal **meters**, vertical **meters**.
-   It's emailed to you as a download link. Put the `.tif` in `data\lidar\`.
-   Faster, no email: NOAA's open storage https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/index.html →
-   `dem/` → a `USACE_...Topobathy...` or `NGS_...Topobathy...` folder. Those tiles come in **degrees**
-   (lat/lon), which is fine: see below.
-2. **USGS CoNED topobathy models:** https://www.usgs.gov/special-topics/coastal-national-elevation-database-applications-project
-   (viewer: https://topotools.cr.usgs.gov/topobathy_viewer/, downloads through USGS EarthExplorer).
-
-**Hunt it** (the same rules as our survey hunts):
+### Sonar pictures: echo + shadow
 
 ```powershell
-.venv\Scripts\python.exe find_bumps.py data\lidar\egmont_topobathy.tif data\wrecks\wrecks.geojson data\wrecks\obstruction_points.geojson --min-height 0.5 --min-length 6 --max-length 60 --max-width 25 --edge-buffer 12 --min-drop-sides 3 --merge-dist 25 --out results\lidar_egmont
+.\.venv\Scripts\python.exe find_sonar_targets.py data\sidescan\H13177_SSSAB_1m_455kHz_1of2.tiff --center 27.538056 -82.869908 --size 4000
 ```
 
-What the hunter does for you automatically:
-- Everything above 0 m (beach, dunes, docks, buildings) is hidden, so only the seafloor gets hunted.
-- Thin 1-2 square cracks between laser flight lines get filled.
-- A map in **feet** is refused with a message. Download it again in meters.
-- A map laid out in **degrees** (lat/lon) is turned into UTM meters on the fly (1 m squares, keeping the
-  highest reading in each). Only the part being hunted gets converted; a big degree map (over 16 million
-  squares) must be hunted with `--box` so it fits in memory. Report cards work on it too.
+It looks in a square box of a side-scan or backscatter picture for a **bright echo touching a dark shadow**,
+8-120 m long. Targets with a **hard shadow** (darker than 95% of the seafloor within 150 m) are listed first,
+because that's what a real object does: it blocks the sound. Results go to `sonar_targets.csv`.
 
-Good to know: the laser only sees through **clear** water, so murky spots come out as holes. Big tiles can
-be slow; add `--box WEST SOUTH EAST NORTH` to hunt one part at a time. Shallow wrecks are often popular dive
-sites and many are protected: look, don't touch.
+- Leave out `--center` to sweep the whole picture in tiles.
+- Add `--depth <BAG>` to see how much of each target the depth map covers.
+- Answer key: the charted wreck **H13177 DtoN1** comes out **#1**, a few meters from its chart pin.
 
----
-
-## One command: hunt a spot
+### Fact-check and the results page
 
 ```powershell
-.venv\Scripts\python.exe hunt.py --lat 27.538056 --lon -82.869908 --radius 5000 --dry-run
+.\.venv\Scripts\python.exe check_hits.py
 ```
 
-It lists the NOAA surveys with depth maps inside the circle. Leave out `--dry-run` to hunt the new ones
-(downloads, hunt, report cards), fact-check every hit, look for magnetic spikes, rebuild `results\index.html`
-and print the hits inside the circle. Add `--grade` to let the local vision AI grade the cards.
+```powershell
+.\.venv\Scripts\python.exe make_index.py
+```
 
-## Buried iron: magnetometer lines
+`check_hits.py` looks 1 km around every hit in `results\master_hits.csv` for chart pins, FWC artificial reefs
+and old **AWOIS** wreck records (which catches pins that were plotted in the wrong place). It lists other NOAA
+surveys over each spot, adds a `boat_score` from 0 to 100, and prints a **shortlist**: nothing known within
+1 km, at least 1 m tall, and at least twice as long as wide.
 
-A magnetometer towed behind a boat feels iron (cannons, anchors, ship hardware) even under sand, but only when
-it passes within about 20-50 m (a whole steel ship: a few hundred meters). NCEI keeps free ship lines:
-1. Open https://www.ngdc.noaa.gov/trackline/request/?surveyIds=BOEM-2015-L1 (a 2015 sand survey along
-   Florida's Atlantic coast with 420,913 magnetometer readings), type your email and press Request Data.
-2. Unzip the emailed files and put the `.m77t` files in `data\mag\`.
-3. Run `.venv\Scripts\python.exe find_mag_anomalies.py`. Spikes go to `results\mag_anomalies.csv`, each
-   with the nearest depth hit and sonar target.
+`make_index.py` builds `results\index.html`, a page you can double-click. It shows your pinned favorites, the
+top 8 mystery hits picked automatically, a searchable table of every hit, and a command cheat sheet.
 
-## Local AI second opinion on the cards (optional)
-
-Install LM Studio, download a **vision** model (it can see pictures, e.g. Qwen2.5-VL 7B or Gemma 3 4B), load it,
-press Developer -> Start Server, then run `.venv\Scripts\python.exe grade_cards.py` and `make_index.py`.
-Each card gets Likely Hull / Man-Made Object / Coral/Rock / Sand/Noise and a one-sentence reason. Everything
-stays on your PC. It is a second opinion only: always look at the card yourself.
-
-## Pin your favorite spots
-
-`make_index.py` shows the spots listed in `results\favorites.json` at the top of `results\index.html`.
-It's a plain list; every entry needs these fields (`cards` are picture paths inside `results\`):
+**Pin your favorites** in `results\favorites.json`. Each entry needs these fields (`cards` are picture paths
+inside `results\`):
 
 ```json
 [{"name": "H13177 DtoN1 (charted wreck)", "lat": 27.538056, "lon": -82.869908, "depth": "about 12 m",
   "size": "about 40 x 40 m", "note": "known wreck, used as the answer key", "cards": []}]
 ```
 
-## Known limits (help welcome)
+### Shallow water: airplane LiDAR maps
 
-- **Stitched sonar mosaics.** Where sonar strips were glued together (seen badly in H12061, Pensacola) the
-  sharp light/dark triangles look like echo + shadow. `find_sonar_targets.py` now lists targets with a
-  *hard shadow* first (darker than 95% of the seafloor within 150 m, `shadow_pct` 5 or less): every charted
-  wreck on H13177 passed, while a typical seam doesn't. On noisy mosaics, seams can still have black corners
-  and real low objects can have weak shadows, so always look at the cards.
-- **Magnetometer files.** `find_mag_anomalies.py` is only tested on made-up lines; no real MGD77T file has
-  been run through it yet.
-- **AI grades** (`grade_cards.py`) are a second opinion. The model sometimes describes things that aren't
-  on the card and can give one spot two different answers.
+Ships can't map water only 1-10 m deep very well, so for beaches, inlets and passes NOAA and the Army Corps
+fly an airplane with a green laser that sees through clear water. These **topobathy** maps cover land **and**
+shallow seafloor, usually with 1 m squares.
+
+**Where to get them (free):**
+
+- **NOAA Data Access Viewer:** https://coast.noaa.gov/dataviewer/ → Elevation → draw a box → pick a dataset
+  with **"Topobathy"** and **"DEM"** in its name. Ask for **GeoTIFF**, **UTM**, **meters** and **meters**. A
+  download link is emailed to you. Put the `.tif` in `data\lidar\`.
+- **Faster, no email:** NOAA's open storage https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/index.html →
+  `dem/` → a `USACE_...Topobathy...` or `NGS_...Topobathy...` folder. These tiles are in degrees, which is fine.
+- **USGS CoNED topobathy models:** https://www.usgs.gov/special-topics/coastal-national-elevation-database-applications-project
+
+```powershell
+.\.venv\Scripts\python.exe find_bumps.py data\lidar\egmont_topobathy.tif data\wrecks\wrecks.geojson data\wrecks\obstruction_points.geojson --min-height 0.5 --min-length 6 --max-length 60 --max-width 25 --edge-buffer 12 --min-drop-sides 3 --merge-dist 25 --out results\lidar_egmont
+```
+
+The hunter automatically hides everything above 0 m (beach, dunes, docks), fills thin cracks between laser
+flight lines, turns degree maps into meters on the fly, and refuses maps in **feet** (download them again in
+meters). Big degree maps (over 16 million squares) need `--box`. The laser only sees through **clear** water,
+so murky spots come out as holes.
+
+### Buried iron: magnetometer lines
+
+A magnetometer towed behind a boat feels iron (cannons, anchors, ship hardware) even under sand, but only within
+about 20-50 m (a whole steel ship: a few hundred meters). NCEI gives ship lines away free:
+
+1. Request a survey at the [NCEI trackline page](https://www.ngdc.noaa.gov/trackline/request/?surveyIds=BOEM-2015-L1)
+   (this example is a 2015 sand survey along Florida's Atlantic coast with 420,913 readings). The data is emailed to you.
+2. Unzip it and put the `.m77t` files in `data\mag\`.
+3. Run `.\.venv\Scripts\python.exe find_mag_anomalies.py`. Spikes go to `results\mag_anomalies.csv`, each with
+   the nearest depth hit and sonar target.
+
+### A local AI second opinion (optional)
+
+1. Install [LM Studio](https://lmstudio.ai) and download a **vision** model (one that can see pictures, like
+   Qwen2.5-VL 7B or Gemma 3 4B).
+2. Load it and press **Developer → Start Server**.
+3. Run `.\.venv\Scripts\python.exe grade_cards.py`, then `make_index.py`.
+
+Each card gets **Likely Hull**, **Man-Made Object**, **Coral/Rock** or **Sand/Noise**, plus a one-sentence
+reason. Everything stays on your PC: the grader only talks to `localhost`. It's a second opinion, so always
+look at the card yourself.
+
+---
+
+## 🪸 Is it a boat, or just a rock, coral, or sand?
+
+Most bumps turn out to be natural. That's normal!
+
+| It's probably… | If it looks like… |
+|----------------|-------------------|
+| 🚢 **A boat hull** | **Long and straight-sided**, with a pointy or boxy end. Usually 15-100 m long and 2-6 m tall. Often has a **scoured dip** (a moat) dug around it by currents, and sometimes **scattered debris** nearby. |
+| 🪨 **A rock or ledge** | Lumpy and **uneven**, with no straight lines. Often part of a longer ridge. |
+| 🪸 **A coral head** | **Round blobs**, often in **clusters**. |
+| 🏖️ **Sand ripples or waves** | **Rows** of bumps that **repeat**, evenly spaced, like a washboard. |
+| 🏗️ **An artificial reef** | Very common in Florida! Counties sink old boats, concrete and bridge pieces on purpose to make fish habitat. Check the **Florida FWC artificial reef list** before getting excited. |
+
+**More ways to double-check:**
+
+- **Change the sun.** In QGIS, set the layer to Hillshade and change the light direction. Straight edges pop out from some angles.
+- **Measure it.** A 300-meter-long bump is not a boat.
+- **Read the survey's report.** Every NOAA survey has a Descriptive Report PDF. The crew often lists features they checked out.
+- **Compare years.** Sand moves over time, but a wreck stays put.
+- **Check the nautical chart.** NOAA's online chart viewer may show a symbol that wasn't in your download.
+
+---
+
+## 🚧 Known limits (help welcome)
+
+- **Stitched sonar mosaics.** Where sonar strips were glued together, the sharp light/dark triangles at the
+  seams can look like an echo + shadow. Hard-shadow targets are listed first, which helps on clean pictures,
+  but on noisy mosaics seams can still have black corners. Always look at the cards.
+- **Magnetometer files.** `find_mag_anomalies.py` has only been tested on made-up lines so far.
+- **AI grades** are a second opinion. The model sometimes describes things that aren't on the card.
 - **Memory.** Made for a PC with about 1 GB free: big maps are scanned in tiles, and big degree-based LiDAR
-  maps (over 16 million squares) need `--box`.
-- **Windows first.** Commands are written for PowerShell; the Python itself is plain and should run elsewhere.
+  maps need `--box`.
+- **Windows first.** Commands are written for PowerShell. The Python itself is plain and should run elsewhere.
+- **Next big idea:** once enough bumps have been labeled "boat" or "not boat" by eye, a small AI model could
+  learn the shape of a hull and rank bumps better than height alone.
 
-## What's next (where your RTX 3060 comes in)
+---
 
-This starter doesn't need your graphics card. It's simple math. Once you've checked a handful of
-bumps by eye and labeled them "boat" or "not boat," you can train a small AI model on those labels.
-It would learn the shape of a hull and rank bumps better than height alone. That's the step where
-the GPU helps.
+## ⚓ Be a good wreck hunter
+
+- **Look, don't touch.** Shipwrecks in Florida state waters belong to the state, and some are war graves.
+  Old abandoned wrecks are also covered by the federal **Abandoned Shipwreck Act** (1987). Don't dive a wreck
+  and take things.
+- **Report real finds** to the **Florida Bureau of Archaeological Research**.
+- **Share the tool, not the treasure map.** Your hits and favorites live in `results\`, which `.gitignore`
+  keeps out of git. Don't post exact positions of possible uncharted wrecks online.
+
+---
+
+## 🤝 Contributing
+
+Ideas, bug reports and fixes are welcome. Before sending a change, run all nine offline self-tests:
+
+```powershell
+foreach ($t in Get-ChildItem test_*.py) { .\.venv\Scripts\python.exe $t.Name }
+```
+
+Each one should end by saying it passed. Please never put real candidate coordinates in code, tests or examples:
+use the public, charted wreck **H13177 DtoN1** (27.538056, -82.869908) instead.
+
+## 📄 License
+
+[MIT](LICENSE). The seafloor data comes from NOAA and is free to use.
