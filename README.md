@@ -1,4 +1,4 @@
-# 🚢 Desk Shipwreck Hunt
+# <img src="docs/readme-banner.jpg" alt="Desk Shipwreck Hunt" width="100%">
 
 **Hunt for uncharted shipwrecks from your desk, using free NOAA seafloor maps and a little Python.**
 
@@ -16,12 +16,21 @@ the wrecks it already knows about. So:
 Everything here is free: no paid accounts, no API keys, no cloud. It runs on an ordinary Windows PC.
 
 <p align="center">
-  <img src="docs/demo_card.png" width="1376" height="691"
+  <img src="docs/demo_card.png" width="100%"
        alt="Report card of the charted wreck H13177 DtoN1: a 34 by 18 meter block standing 3.2 m above the seafloor on the depth map, and a bright echo with a black shadow on the sonar picture">
   <br>
   <em>A report card of a known, charted wreck (H13177 DtoN1, off Tampa Bay): the depth map on the left
   shows a 34 × 18 m object standing 3.2 m tall; the sonar picture on the right shows its bright echo and black shadow.</em>
 </p>
+
+<details>
+<summary><strong>Watch the 15-second results demo</strong></summary>
+
+![Generate the results page, open the charted wreck report and filter the table by survey H13177.](docs/demo.gif)
+
+The demo uses one charted wreck and two simulations. [View the dashboard screenshot](docs/dashboard.png) for a still image.
+
+</details>
 
 > [!IMPORTANT]
 > **Look, don't touch.** Many wrecks are protected by law, and some are war graves. This project is for
@@ -29,7 +38,9 @@ Everything here is free: no paid accounts, no API keys, no cloud. It runs on an 
 
 ---
 
-## 📖 Contents
+<a name="-contents"></a>
+
+## <img src="docs/icons/contents.svg" width="26" height="26" alt=""> Contents
 
 - [How it works](#-how-it-works)
 - [What's in the box](#-whats-in-the-box)
@@ -43,7 +54,14 @@ Everything here is free: no paid accounts, no API keys, no cloud. It runs on an 
 
 ---
 
-## 🔍 How it works
+<a name="-how-it-works"></a>
+
+## <img src="docs/icons/scan.svg" width="26" height="26" alt=""> How it works
+
+![Scan NOAA depth maps and sonar, check known sites and rank the remaining candidates.](docs/workflow.png)
+
+<details>
+<summary>View the data sources and processing steps</summary>
 
 ```mermaid
 flowchart LR
@@ -53,6 +71,8 @@ flowchart LR
     D --> E
     E --> F["Report cards +<br/>results page"]
 ```
+
+</details>
 
 1. **Find bumps.** Every spot on the depth map is asked: "Do you stick up clearly above the floor around
    you, and are you about the size of a boat?" Big gentle hills and long sand ridges fail. Boat-sized lumps pass.
@@ -65,7 +85,9 @@ flowchart LR
 
 ---
 
-## 🧰 What's in the box
+<a name="-whats-in-the-box"></a>
+
+## <img src="docs/icons/tools.svg" width="26" height="26" alt=""> What's in the box
 
 | Script | What it does |
 |--------|--------------|
@@ -83,7 +105,9 @@ flowchart LR
 
 ---
 
-## ⚡ Quick start
+<a name="-quick-start"></a>
+
+## <img src="docs/icons/start.svg" width="26" height="26" alt=""> Quick start
 
 You need **Windows**, **Python 3.12** and about **1 GB of free memory**. Open **PowerShell** in this folder.
 
@@ -121,7 +145,9 @@ cards and rebuilds `results\index.html`. Add `--grade` to let a local AI grade t
 
 ---
 
-## 🗺️ Your first hunt: Tampa Bay
+<a name="-your-first-hunt-tampa-bay"></a>
+
+## <img src="docs/icons/map.svg" width="26" height="26" alt=""> Your first hunt: Tampa Bay
 
 Want to see each step by hand? This walk-through hunts a small box just west of **Egmont Key**, at the
 mouth of Tampa Bay. It uses survey **H13177** ("6 NM West of Egmont Key"), mapped in 2019 with modern
@@ -287,7 +313,9 @@ and hunt the `.tif` instead.
 
 ---
 
-## 🧭 More ways to hunt
+<a name="-more-ways-to-hunt"></a>
+
+## <img src="docs/icons/compass.svg" width="26" height="26" alt=""> More ways to hunt
 
 ### Hunt many surveys at once
 
@@ -397,9 +425,15 @@ look at the card yourself.
 
 ---
 
-## 🪸 Is it a boat, or just a rock, coral, or sand?
+<a name="-is-it-a-boat-or-just-a-rock-coral-or-sand"></a>
+
+## <img src="docs/icons/compare.svg" width="26" height="26" alt=""> Is it a boat, or just a rock, coral, or sand?
 
 Most bumps turn out to be natural. That's normal!
+
+![A charted wreck has a rectangular outline. Simulated rocks form a cluster and simulated sand forms parallel ripples.](docs/comparison.png)
+
+The first panel uses NOAA survey H13177. The other two show simulated terrain at the same scale. Shape alone cannot confirm a wreck.
 
 | It's probably… | If it looks like… |
 |----------------|-------------------|
@@ -419,7 +453,9 @@ Most bumps turn out to be natural. That's normal!
 
 ---
 
-## 🚧 Known limits (help welcome)
+<a name="-known-limits-help-welcome"></a>
+
+## <img src="docs/icons/limits.svg" width="26" height="26" alt=""> Known limits (help welcome)
 
 - **Stitched sonar mosaics.** Where sonar strips were glued together, the sharp light/dark triangles at the
   seams can look like an echo + shadow. Hard-shadow targets are listed first, which helps on clean pictures,
@@ -434,7 +470,9 @@ Most bumps turn out to be natural. That's normal!
 
 ---
 
-## ⚓ Be a good wreck hunter
+<a name="-be-a-good-wreck-hunter"></a>
+
+## <img src="docs/icons/anchor.svg" width="26" height="26" alt=""> Be a good wreck hunter
 
 - **Look, don't touch.** Shipwrecks in Florida state waters belong to the state, and some are war graves.
   Old abandoned wrecks are also covered by the federal **Abandoned Shipwreck Act** (1987). Don't dive a wreck
@@ -445,7 +483,9 @@ Most bumps turn out to be natural. That's normal!
 
 ---
 
-## 🤝 Contributing
+<a name="-contributing"></a>
+
+## <img src="docs/icons/contribute.svg" width="26" height="26" alt=""> Contributing
 
 Ideas, bug reports and fixes are welcome. Before sending a change, run all nine offline self-tests:
 
@@ -456,6 +496,8 @@ foreach ($t in Get-ChildItem test_*.py) { .\.venv\Scripts\python.exe $t.Name }
 Each one should end by saying it passed. Please never put real candidate coordinates in code, tests or examples:
 use the public, charted wreck **H13177 DtoN1** (27.538056, -82.869908) instead.
 
-## 📄 License
+<a name="-license"></a>
+
+## <img src="docs/icons/license.svg" width="26" height="26" alt=""> License
 
 [MIT](LICENSE). The seafloor data comes from NOAA and is free to use.

@@ -1,0 +1,10 @@
+Use case: ads-marketing
+Create a striking finished 2:1 ultrawide landscape GitHub repository cover for "Desk Shipwreck Hunt", an open-source tool for searching sonar data. Full bleed, one continuous image, designed to stay instantly legible as a small thumbnail. A beautifully art-directed oceanographic survey poster with the tangible grain of a vintage scientific print and modern Swiss typography.
+
+On the right half, the hero is a single spectacular, unmistakable sunken steel cargo ship wreck seen from directly overhead, diagonally oriented from lower left to upper right, bow pointing upper right. Render it as a finely stippled high-definition side-scan sonar return. Luminous warm amber-gold and pale yellow flecks trace the corroded broken hull, exposed ribs, rectangular cargo holds, and collapsed deckhouse, with a long hard inky acoustic shadow offset to one side falling over a rippled petrol blue seabed. Beautiful fine granular scan detail. One precise fine golden yellow survey circle with four tiny cardinal registration ticks surrounds the hull. Center the circle at 74% width, 50% height; circle diameter about 74% of image height. The surrounding seabed is deep midnight navy with restrained teal sand ripples, sparse fine cyan bathymetric contour lines winding in from the edges and very subtle survey grid marks, fading down to almost black navy behind the type. 
+
+On the left half, set the ONLY words in the image as three tightly stacked flush-left lines:
+"DESK"
+"SHIPWRECK"
+"HUNT"
+Large bold condensed grotesque type, uppercase, beautifully kerned, crisp flat ink. DESK and SHIPWRECK in warm ivory, HUNT in the same bright sonar yellow as the ship. All three lines same cap height, compact leading, left margin 7%, vertically centered. SHIPWRECK stays on one line. The title is an assertive graphic block balanced with the wreck. No subtitle, numbers, coordinates, badges, extra letters, logos, watermarks or other text. No border, interface panels, 3D text, glow effects, people, sky, surface waves, floating ship or fantasy imagery. Keep all text and the wreck safely inside the middle 76 percent of the canvas height.
