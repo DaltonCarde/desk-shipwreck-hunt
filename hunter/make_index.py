@@ -141,10 +141,18 @@ def xy(lon, lat):
 
 
 def florida_svg():
+    """Florida on a chart grid (one line per whole degree, labelled on the left and bottom). Colours come from the
+    page's CSS (.sea .grid .land .keys .tick), so each page can theme it."""
     pts = lambda line: " ".join(f"{x},{y}" for x, y in (xy(*p) for p in line))
+    grid = "".join(f'<line x1="{xy(lon, 0)[0]}" y1="0" x2="{xy(lon, 0)[0]}" y2="{MAP_H}"/>' for lon in range(-87, -79))
+    grid += "".join(f'<line x1="0" y1="{xy(0, lat)[1]}" x2="{MAP_W}" y2="{xy(0, lat)[1]}"/>' for lat in range(25, 31))
+    ticks = "".join(f'<text x="{xy(lon, 0)[0]}" y="{MAP_H - 10}" text-anchor="middle">{-lon}°W</text>'
+                    for lon in range(-87, -79, 2))
+    ticks += "".join(f'<text x="10" y="{xy(0, lat)[1] - 6}">{lat}°N</text>' for lat in range(25, 31))
     return (f'<svg id="map" viewBox="0 0 {MAP_W} {MAP_H}" role="group" aria-label="Map of Florida with a dot for '
-            f'every hit"><polygon points="{pts(FLORIDA)}" fill="#e6ddc4" stroke="#8c7b55"/>'
-            f'<polyline points="{pts(KEYS)}" fill="none" stroke="#8c7b55" stroke-width="3"/><g id="dots"></g></svg>')
+            f'every hit"><rect class="sea" width="{MAP_W}" height="{MAP_H}"/><g class="grid">{grid}</g>'
+            f'<polygon class="land" points="{pts(FLORIDA)}"/><polyline class="keys" points="{pts(KEYS)}"/>'
+            f'<g class="tick" aria-hidden="true">{ticks}</g><g id="dots"></g></svg>')
 
 
 def num(v):
@@ -190,6 +198,7 @@ const cols = D.cols, rows = D.rows, I = Object.fromEntries(cols.map((c, i) => [c
 const STORE = "shipwreck-labels-v1", NAMES = {boat: "Boat", not: "Not", maybe: "Maybe"};
 // inside app.py the page saves each click straight to results\labels.csv; opened by itself it uses this browser
 const APP = !!document.querySelector('meta[name="hunter-app"]');
+if (APP) document.body.classList.add("app");
 let clicks = {};
 if (!APP) try { clicks = JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) { clicks = {}; }
 const keyOf = r => [r[I.survey], r[I.pass], r[I.rank], r[I.lat], r[I.lon]].join("|");
@@ -218,6 +227,7 @@ async function saveLabel(k, v) {
     const out = await res.json();
     if (!res.ok) throw new Error(out.error || res.status);
     D.labels = out.labels; matchLabels(); refresh();
+    if (parent !== window) parent.postMessage("labels", location.origin);  // the app's title line recounts
   } catch (e) { alert("Couldn't save that label: " + e.message); }
 }
 function setLabel(k, v) {
@@ -256,7 +266,8 @@ function show() {
       const c = document.createElement("td");
       if (cols[i] === "card" && v) {
         const a = document.createElement("a"); a.href = v; a.target = "_blank"; a.textContent = "open card"; c.append(a);
-      } else c.textContent = v;
+      } else if (v === "" || v == null) { c.textContent = "–"; c.className = "nil"; }
+      else { c.textContent = v; if (isFinite(Number(v))) c.className = "num"; }
       tr.append(c);
     });
     body.append(tr);
@@ -272,7 +283,6 @@ function drawMap() {
     const c = document.createElementNS(ns, "circle"), lab = labelOf(keyOf(r)) || "none";
     c.setAttribute("cx", ((lon + 88) * 88.7).toFixed(1)); c.setAttribute("cy", ((31.1 - lat) * 100).toFixed(1));
     c.setAttribute("r", "6"); c.setAttribute("class", lab); c.setAttribute("tabindex", "0"); c.setAttribute("role", "button");
-    c.style.fill = {boat: "#1a7f37", not: "#57606a", maybe: "#bf8700", none: "#0969da"}[lab];
     const name = r[I.survey] + " #" + r[I.rank] + " (" + (NAMES[lab] || "not labeled") + ")";
     c.setAttribute("aria-label", name);
     const t = document.createElementNS(ns, "title"); t.textContent = name; c.append(t);
@@ -349,28 +359,61 @@ def build(hits_csv=RESULTS / "master_hits_checked.csv", out=RESULTS / "index.htm
 <link rel="icon" type="image/svg+xml" href="../docs/brand/favicon.svg">
 <meta name="claude:search" content="A hobby shipwreck hunt across Florida seafloor maps. Shows the top mystery spots with close-up report cards of depth maps and sonar pictures, a searchable table of every hit, and a command cheat sheet. Like a treasure-hunt logbook.">
 <style>
-body{{font:16px/1.5 system-ui,sans-serif;margin:0;color:#1b2430;background:#f6f8fa}}
-header,main{{max-width:1200px;margin:auto;padding:0 16px}}
-h1{{margin:24px 0 4px}} .cards{{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}}
-.card{{background:#fff;border:1px solid #d0d7de;border-radius:8px;padding:12px}}
-.card h3{{margin:0 0 8px}} dl{{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0 0 8px}}
-dt{{font-weight:600}} dd{{margin:0}} img{{max-width:100%;height:auto;border:1px solid #d0d7de}}
-.wrap{{overflow-x:auto}} table{{border-collapse:collapse;width:100%;background:#fff;font-size:14px}}
-th,td{{border:1px solid #d0d7de;padding:4px 6px;text-align:left;white-space:nowrap}} th{{background:#eaeef2}}
-input{{font:inherit;padding:6px 8px;width:min(400px,100%)}} pre{{background:#fff;border:1px solid #d0d7de;
-padding:8px;overflow-x:auto}} :focus-visible{{outline:3px solid #0969da;outline-offset:2px}}
-button{{font:inherit;padding:4px 10px;border:1px solid #8c959f;border-radius:6px;background:#fff;cursor:pointer}}
-.lab button{{min-width:44px;padding:2px 8px;font-size:14px}} .lab{{display:flex;gap:4px;margin:4px 0}}
-.lab [data-v=boat][aria-pressed=true]{{background:#1a7f37;color:#fff}} .lab [data-v=not][aria-pressed=true]{{background:#57606a;color:#fff}}
-.lab [data-v=maybe][aria-pressed=true]{{background:#bf8700;color:#fff}} .pill{{border-radius:999px}}
-.pill[aria-pressed=true]{{background:#0969da;color:#fff;border-color:#0969da}} #dl{{background:#1a7f37;color:#fff;border-color:#1a7f37}}
-.tools{{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:8px 0}} .tools div{{display:flex;flex-wrap:wrap;gap:6px}}
-select{{font:inherit;padding:4px}} .map svg{{width:100%;max-width:560px;height:auto;background:#d6e9f5;border:1px solid #d0d7de}}
-#dots circle{{cursor:pointer;stroke:#fff;stroke-width:1.5}} .legend{{font-size:14px}}
-.dot{{display:inline-block;width:12px;height:12px;border-radius:50%;margin:0 4px 0 8px;vertical-align:-1px}}
-.boat{{background:#1a7f37}} .not{{background:#57606a}} .maybe{{background:#bf8700}} .none{{background:#0969da}}
+/* Same brand as the app (docs/brand): navy ground, sonar yellow for boats and selections, survey teal, ivory type.
+   Fonts are local only. Report cards are white pictures, so they sit on a raised panel. */
+:root{{--ground:#03131f;--surface:#021019;--raised:#0a2232;--border:#12293a;--rule:#0c2131;--control:#2b4a5e;
+--text:#f3ebdd;--muted:#a3b2bc;--faint:#8193a0;--accent:#ffda14;--teal:#2fb5c2;--teal-deep:#168c98;--not:#6d7f8c;
+--font:"Bahnschrift","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono",Consolas,monospace}}
+html{{color-scheme:dark}} *{{box-sizing:border-box}}
+body{{font:15px/1.5 var(--font);margin:0;color:var(--text);background:var(--ground)}}
+header,main{{max-width:1280px;margin:auto;padding:0 24px}} main{{padding-bottom:48px}}
+header{{padding-top:28px;padding-bottom:8px}} header p{{color:var(--muted);margin:6px 0 0}}
+h1,h2{{font-weight:700;font-stretch:75%;text-transform:uppercase;letter-spacing:.01em}}
+h1{{margin:0;font-size:30px;line-height:34px}} h2{{font-size:22px;line-height:26px;margin:40px 0 12px}}
+a{{color:var(--teal)}} a:hover{{color:var(--text)}} p{{max-width:80ch}}
+section>p{{color:var(--muted)}} b{{color:var(--text)}}
+.cards{{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:16px}}
+.card{{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px 18px 18px}}
+.card h3{{margin:0 0 10px;font-size:16px;line-height:22px;font-weight:600}}
+dl{{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0 0 10px;font-size:14px}}
+dt{{color:var(--muted)}} dd{{margin:0;font-variant-numeric:tabular-nums}}
+img{{max-width:100%;height:auto;display:block;margin-top:10px;border-radius:4px;background:#fff}}
+.wrap{{overflow-x:auto;background:var(--surface);border:1px solid var(--border);border-radius:8px}}
+table{{border-collapse:collapse;width:100%;font-size:13px}}
+th,td{{padding:7px 10px;text-align:left;white-space:nowrap;border-top:1px solid var(--rule)}}
+th{{color:var(--muted);font-weight:400;border-top:0;position:sticky;top:0;background:var(--surface)}}
+td.num{{text-align:right;font-variant-numeric:tabular-nums}} td.nil{{color:var(--faint)}}
+input,select,button{{font:inherit;color:inherit}}
+input[type=search]{{padding:0 10px;height:34px;width:min(420px,100%);background:var(--ground);border:1px solid var(--control);border-radius:6px}}
+select{{height:34px;padding:0 8px;background:var(--ground);border:1px solid var(--control);border-radius:6px}}
+pre{{background:#010b12;border-radius:6px;padding:10px 12px;overflow-x:auto;font:13px/1.5 var(--mono);color:var(--muted)}}
+:focus-visible{{outline:2px solid var(--accent);outline-offset:2px}}
+button{{height:32px;padding:0 12px;border:1px solid var(--control);border-radius:6px;background:none;cursor:pointer}}
+button:hover{{border-color:var(--muted)}} button:active{{transform:translateY(1px)}}
+.lab{{display:flex;gap:4px;margin:6px 0}} .lab button{{height:28px;min-width:52px;padding:0 10px;font-size:13px;color:var(--muted)}}
+.lab [aria-pressed=true]{{color:var(--text);border-color:var(--text)}}
+.lab [data-v=boat][aria-pressed=true]{{color:var(--ground);background:var(--accent);border-color:var(--accent)}}
+.lab [data-v=maybe][aria-pressed=true]{{color:var(--teal);border-color:var(--teal)}}
+td .lab{{margin:0}}
+.pill{{border:0;border-radius:0;padding:0 2px;height:30px;color:var(--muted);border-bottom:1px solid transparent}}
+.pill:hover{{color:var(--text)}} .pill[aria-pressed=true]{{color:var(--text);border-bottom-color:var(--accent)}}
+#dl{{color:var(--ground);background:var(--accent);border-color:var(--accent);font-weight:600}}
+.tools{{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;margin:12px 0}} .tools div{{display:flex;flex-wrap:wrap;gap:4px 16px}}
+label{{color:var(--muted)}} #count,#tally,#dlnote{{color:var(--muted)}}
+.map svg{{width:100%;max-width:620px;height:auto;display:block;border-radius:8px;border:1px solid var(--border)}}
+#map .sea{{fill:#051c2b}} #map .grid line{{stroke:#12344a;stroke-dasharray:3 4;vector-effect:non-scaling-stroke}}
+#map .land{{fill:#0e2a3a;stroke:var(--teal-deep);stroke-width:1.5;vector-effect:non-scaling-stroke}}
+#map .keys{{fill:none;stroke:var(--teal-deep);stroke-width:3}} #map .tick{{fill:var(--faint);font:17px var(--font)}}
+#dots circle{{cursor:pointer;stroke:var(--ground);stroke-width:1.5}} #dots .boat{{fill:var(--accent)}}
+#dots .not{{fill:var(--not)}} #dots .maybe{{fill:var(--teal)}} #dots .none{{fill:var(--text)}}
+.legend{{font-size:14px;color:var(--muted)}}
+.dot{{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 6px 0 12px;vertical-align:0}}
+.dot.boat{{background:var(--accent)}} .dot.not{{background:var(--not)}} .dot.maybe{{background:var(--teal)}} .dot.none{{background:var(--text)}}
+.app header,.app #lm{{display:none}} .app main{{padding-top:4px}} .app section:first-child h2{{margin-top:20px}}
+@media (max-width:600px){{header,main{{padding:0 14px}} h1{{font-size:24px;line-height:28px}} h2{{font-size:19px}}}}
+@media (prefers-reduced-motion:reduce){{button:active{{transform:none}}}}
 </style></head><body>
-<header><h1>Shipwreck hunt results</h1><p>Wrecks are protected: look, don't touch. Full notes:
+<header><div style="display:flex;align-items:center;gap:14px"><img src="../docs/brand/favicon.svg" width="44" height="44" alt="" style="margin:0;background:none"><h1>Shipwreck hunt results</h1></div><p>Wrecks are protected: look, don't touch. Full notes:
 <a href="shortlist.md">shortlist.md</a>.</p></header>
 <main>
 <section aria-labelledby="top"><h2 id="top">Top candidates</h2>

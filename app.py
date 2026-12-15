@@ -164,6 +164,21 @@ def keep_surveys(results):
     return keep
 
 
+def summary(results):
+    """The spots already on your hit list (for the hunt map) and how many of each label you've given."""
+    spots = []
+    for r in read_csv(Path(results) / "master_hits.csv"):
+        try:
+            spots.append([round(float(r["lat"]), 4), round(float(r["lon"]), 4), r["survey"]])
+        except (KeyError, ValueError):
+            continue
+    counts = {"boat": 0, "not": 0, "maybe": 0}
+    for r in read_labels(results)["rows"]:
+        if r.get("label") in counts:
+            counts[r["label"]] += 1
+    return {"hits": spots, "labels": counts}
+
+
 def storage(data, results):
     hits = {}
     for r in read_csv(Path(results) / "master_hits.csv"):
@@ -269,6 +284,8 @@ def make_server(root=CODE, port=PORT):
             try:
                 if url.path == "/":
                     return self.send(200, page.replace("{FLORIDA}", florida()).encode(), TYPES[".html"])
+                if url.path == "/api/summary":
+                    return self.send(200, summary(results))
                 if url.path == "/api/lmstudio":
                     return self.send(200, lmstudio())
                 if url.path == "/api/storage":

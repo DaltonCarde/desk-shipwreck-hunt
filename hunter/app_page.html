@@ -1,71 +1,245 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Shipwreck hunter</title>
+<title>Desk Shipwreck Hunt</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%2303131F'/%3E%3Ccircle cx='32' cy='32' r='26' stroke='%23FFDA14' stroke-width='4' fill='none'/%3E%3Cg transform='rotate(-38 32 32)'%3E%3Cpath d='M5 22H26L31 30L23 42H5Z M33 22H39Q50 22 61 32Q50 42 39 42H30L38 30Z' stroke='%2303131F' stroke-width='2' fill='%23FFDA14'/%3E%3C/g%3E%3C/svg%3E">
 <style>
-body{font:16px/1.5 system-ui,sans-serif;margin:0;color:#1b2430;background:#f6f8fa}
-header,main{max-width:1200px;margin:auto;padding:0 16px}
-h1{margin:20px 0 4px;font-size:28px} [role=tablist]{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-button{font:inherit;padding:6px 12px;border:1px solid #8c959f;border-radius:6px;background:#fff;cursor:pointer}
-button:disabled{opacity:.5;cursor:default} :focus-visible{outline:3px solid #0969da;outline-offset:2px}
-[role=tab][aria-selected=true]{background:#0969da;color:#fff;border-color:#0969da}
-.go{background:#1a7f37;color:#fff;border-color:#1a7f37} .danger{border-color:#cf222e;color:#cf222e}
-.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px} @media (max-width:800px){.grid{grid-template-columns:1fr}}
-#map{width:100%;height:auto;background:#d6e9f5;border:1px solid #d0d7de;cursor:crosshair}
-fieldset{border:1px solid #d0d7de;border-radius:8px;background:#fff;margin:0 0 12px}
-label{display:block;margin:4px 0} input[type=number],input[type=text]{font:inherit;padding:4px 6px;width:min(220px,100%)}
-.hint{font-size:14px;color:#57606a;margin:0 0 4px 26px}
-pre{background:#0d1117;color:#e6edf3;padding:10px;border-radius:8px;height:340px;overflow:auto;white-space:pre-wrap;font-size:13px}
-iframe{width:100%;height:80vh;border:1px solid #d0d7de;border-radius:8px;background:#fff}
-.wrap{overflow-x:auto} table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}
-th,td{border:1px solid #d0d7de;padding:4px 8px;text-align:left} th{background:#eaeef2}
+/* Brand (docs/brand): navy ground, sonar yellow, survey teal, ivory type. Style: data terminal, so panels sit a step
+   darker than the ground and every selection is one thin yellow line. Fonts are local only: nothing is downloaded. */
+:root {
+  --ground: #03131f; --surface: #021019; --raised: #0a2232; --active: #0d2a3d;
+  --border: #12293a; --rule: #0c2131; --control: #2b4a5e;
+  --text: #f3ebdd; --muted: #a3b2bc; --faint: #8193a0;
+  --accent: #ffda14; --accent-hover: #ffe34d; --teal: #2fb5c2; --teal-deep: #168c98;
+  --negative: #f07a6e; --negative-bg: #2a1518;
+  --radius-card: 8px; --radius-control: 6px; --gap: 16px; --pad: 32px;
+  --font: "Bahnschrift", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace; /* taste-skill-ignore: only for the real program output in the log */
+}
+* { box-sizing: border-box; }
+html { color-scheme: dark; }
+body { margin: 0; font: 14px/20px var(--font); color: var(--text); background: var(--ground);
+  display: grid; grid-template-columns: 84px minmax(0, 1fr); grid-template-rows: 52px minmax(0, 1fr); min-height: 100vh; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* shell: rail with the mark, top bar with the wordmark */
+.rail { grid-row: 1 / 3; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 10px 0;
+  border-right: 1px solid var(--border); position: sticky; top: 0; height: 100vh; }
+.mark { display: grid; place-items: center; height: 44px; margin-bottom: 18px; }
+.rail [role=tab] { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 2px 8px;
+  border: 0; background: none; color: var(--faint); cursor: pointer; font-size: 12px; line-height: 14px; }
+.rail [role=tab] svg { width: 22px; height: 22px; }
+.rail [role=tab] span { padding-bottom: 3px; border-bottom: 1px solid transparent; }
+.rail [role=tab]:hover { color: var(--muted); }
+.rail [role=tab][aria-selected=true] { color: var(--text); }
+.rail [role=tab][aria-selected=true] span { border-bottom-color: var(--accent); }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 var(--pad);
+  border-bottom: 1px solid var(--border); min-width: 0; }
+.wordmark { font-weight: 700; font-stretch: 75%; font-size: 20px; letter-spacing: .01em; text-transform: uppercase;
+  white-space: nowrap; }
+.wordmark b { color: var(--accent); font-weight: 700; }
+.status { display: flex; gap: 18px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); margin-right: 7px; }
+.dot.on { background: var(--teal); }
+
+/* canvas and title rows */
+main { padding: 26px var(--pad) 40px; min-width: 0; }
+.title { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px;
+  margin-bottom: 20px; }
+h1 { margin: 0; font-size: 28px; line-height: 32px; font-weight: 700; font-stretch: 75%; text-transform: uppercase;
+  letter-spacing: .01em; }
+.sub { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+.actions { display: flex; gap: 10px; align-items: center; }
+.btn { height: 36px; padding: 0 16px; border-radius: var(--radius-control); border: 1px solid var(--control);
+  background: none; cursor: pointer; font-weight: 600; white-space: nowrap; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--ground); }
+.btn.primary:hover { background: var(--accent-hover); }
+.btn.danger { color: var(--negative); border-color: #5a2a2a; height: 30px; padding: 0 12px; font-weight: 500; }
+.btn.danger:hover { border-color: var(--negative); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .55; cursor: default; transform: none; }
+
+/* panels */
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card);
+  padding: 16px 20px 20px; min-width: 0; display: flex; flex-direction: column; }
+.panel h2 { margin: 0; font-size: 16px; line-height: 22px; font-weight: 600; }
+.phead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px;
+  margin-bottom: 14px; }
+.meta { color: var(--muted); font-size: 13px; }
+.legend { display: flex; gap: 14px; color: var(--muted); font-size: 13px; }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+.legend .past { background: var(--teal); }
+.legend .ring { border: 2px solid var(--accent); width: 11px; height: 11px; vertical-align: -1px; }
+
+/* New Hunt */
+.hunt { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1.45fr) minmax(300px, .9fr) minmax(0, 1fr);
+  align-items: stretch; }
+.readout { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+#map { display: block; width: 100%; height: auto; border-radius: 4px; cursor: crosshair; touch-action: manipulation;
+  background: #051c2b; flex: 1 1 auto; min-height: 0; }  /* the sea runs on if the panel is taller than Florida */
+#map .sea { fill: #051c2b; }
+#map .grid line { stroke: #12344a; stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+#map .land { fill: #0e2a3a; stroke: var(--teal-deep); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+#map .keys { fill: none; stroke: var(--teal-deep); stroke-width: 3; }
+#map .tick { fill: var(--faint); font: 17px var(--font); }
+#map .hit { fill: var(--teal); opacity: .85; }
+#map .aim { fill: none; stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+#map .aim-dot { fill: var(--accent); }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend.h2 { padding: 0; margin-bottom: 12px; font-size: 16px; font-weight: 600; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 22px; }
+.field label { display: block; margin-bottom: 6px; color: var(--muted); font-size: 13px; }
+.field input { width: 100%; height: 36px; padding: 0 10px; border-radius: var(--radius-control);
+  border: 1px solid var(--control); background: var(--ground); font-variant-numeric: tabular-nums; }
+.field input::placeholder { color: var(--faint); }
+.field input:hover { border-color: var(--muted); }
+.checks { display: grid; gap: 2px; }
+.check { display: grid; grid-template-columns: 18px 1fr; gap: 0 12px; padding: 8px 0; cursor: pointer; }
+.check input { appearance: none; width: 18px; height: 18px; margin: 1px 0 0; border: 1px solid var(--control);
+  border-radius: 4px; background: var(--ground) center / 12px no-repeat; cursor: pointer; grid-row: 1 / 3; }
+.check input:checked { background-color: var(--accent); border-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.5 5 9l5-6' fill='none' stroke='%2303131f' stroke-width='2'/%3E%3C/svg%3E"); }
+.check b { font-weight: 600; }
+.check small { color: var(--muted); font-size: 13px; line-height: 18px; }
+.output { min-height: 320px; }
+.log { flex: 1; margin: 0; padding: 12px 14px; min-height: 220px; max-height: 70vh; overflow: auto;
+  background: #010b12; border-radius: 4px; font: 12.5px/19px var(--mono); color: var(--muted); white-space: pre-wrap;
+  overflow-wrap: anywhere; }
+.log .cmd { color: var(--text); font-weight: 600; margin-top: 10px; }
+.log .cmd:first-child { margin-top: 0; }
+.log .bad { color: var(--negative); }
+.log .ok { color: var(--teal); }
+.empty { color: var(--faint); font-family: var(--font); font-size: 14px; }
+
+/* Results & Training */
+#rlog { max-height: 180px; margin-bottom: var(--gap); }
+.frame { display: block; width: 100%; height: calc(100vh - 52px - 130px); min-height: 560px; border: 1px solid var(--border);
+  border-radius: var(--radius-card); background: var(--ground); }
+
+/* Storage */
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; margin-bottom: var(--gap); }
+.kpis div { padding: 16px 20px; border-left: 1px solid var(--border); }
+.kpis div:first-child { border-left: 0; }
+.kpis dt { color: var(--muted); font-size: 13px; }
+.kpis dd { margin: 4px 0 0; font-size: 24px; line-height: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kpis dd span { color: var(--muted); font-size: 14px; font-weight: 400; margin-left: 3px; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 400; color: var(--muted); font-size: 13px; padding: 0 12px 10px; }
+td { padding: 10px 12px; border-top: 1px solid var(--rule); vertical-align: middle; }
+th:first-child, td:first-child { padding-left: 0; }
+th:last-child, td:last-child { padding-right: 0; }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.zero { color: var(--faint); }
+.folder { font-weight: 600; }
+.bar { height: 2px; margin-top: 6px; background: var(--control); }
+.bar.top { background: var(--text); }
+td.act { text-align: right; width: 1%; white-space: nowrap; color: var(--faint); font-size: 13px; }
+
+/* tablet */
+@media (max-width: 1199px) {  /* map over the log on the left, the choices down the right */
+  .hunt { grid-template-columns: minmax(0, 1fr) minmax(280px, 1fr); grid-template-areas: "area opts" "out opts"; }
+  .area { grid-area: area; } .opts { grid-area: opts; } .output { grid-area: out; min-height: 260px; }
+}
+/* phone: the rail becomes a bottom bar */
+@media (max-width: 719px) {
+  :root { --pad: 16px; }
+  body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 48px minmax(0, 1fr); padding-bottom: 64px; }
+  .rail { position: fixed; inset: auto 0 0 0; height: 64px; flex-direction: row; justify-content: space-around;
+    padding: 0; border-right: 0; border-top: 1px solid var(--border); background: var(--ground); z-index: 2; }
+  .rail .mark { display: none; }
+  .rail [role=tab] { flex: 1; justify-content: center; }
+  .wordmark { font-size: 17px; }
+  .status .local { display: none; }
+  main { padding-top: 20px; }
+  h1 { font-size: 24px; line-height: 28px; }
+  .hunt { grid-template-columns: minmax(0, 1fr); grid-template-areas: "area" "opts" "out"; }
+  .fields { grid-template-columns: 1fr 1fr; }
+  .kpis { grid-template-columns: 1fr 1fr; }
+  .kpis div:nth-child(3) { border-left: 0; }
+  .kpis div:nth-child(n+3) { border-top: 1px solid var(--border); }
+  .frame { height: calc(100vh - 48px - 64px - 150px); min-height: 480px; }
+  .hide-phone { display: none; }
+  td, th { padding-left: 8px; padding-right: 8px; }
+  td.act { white-space: normal; width: 34%; font-size: 12px; line-height: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .btn:active { transform: none; } }
 </style></head><body>
-<header><h1>Shipwreck hunter</h1><p>Runs on this PC only. Wrecks are protected: look, don't touch.</p>
-<div role="tablist" aria-label="Sections">
-<button role="tab" id="t-hunt" aria-controls="p-hunt" aria-selected="true">New Hunt</button>
-<button role="tab" id="t-res" aria-controls="p-res" aria-selected="false" tabindex="-1">Results &amp; Training</button>
-<button role="tab" id="t-store" aria-controls="p-store" aria-selected="false" tabindex="-1">Storage</button>
-</div></header>
+<nav class="rail" aria-label="Sections">
+  <div class="mark" aria-hidden="true"><svg width="38" height="38" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#03131f"/><circle cx="32" cy="32" r="26" stroke="#ffda14" stroke-width="4" fill="none"/><g transform="rotate(-38 32 32)"><path d="M5 22H26L31 30L23 42H5Z M33 22H39Q50 22 61 32Q50 42 39 42H30L38 30Z" stroke="#03131f" stroke-width="2" fill="#ffda14"/></g></svg></div>
+  <div role="tablist" aria-orientation="vertical" aria-label="Sections" style="display:contents">
+  <button role="tab" id="t-hunt" aria-controls="p-hunt" aria-selected="true" data-hash="hunt"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4a12 12 0 1 0 12 12M16 10a6 6 0 1 0 6 6M16 16 26 6M16 3v3M3 16h3M16 26v3"/></svg><span>Hunt</span></button>
+  <button role="tab" id="t-res" aria-controls="p-res" aria-selected="false" tabindex="-1" data-hash="results"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4a3 3 0 1 0 .01 0M16 10v17M10 14h12M5 18Q6 25 16 28Q26 25 27 18M4 22l1-4 4 2M23 20l4-2 1 4"/></svg><span>Results</span></button>
+  <button role="tab" id="t-store" aria-controls="p-store" aria-selected="false" tabindex="-1" data-hash="storage"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h24v16H4zM11 10V6h10v4M4 16h24M13 15v4h6v-4"/></svg><span>Storage</span></button>
+  </div>
+</nav>
+<header class="top">
+  <div class="wordmark">Desk Shipwreck <b>Hunt</b></div>
+  <div class="status"><span id="lm" aria-live="polite"><i class="dot" id="lmdot"></i>LM Studio: checking</span>
+  <span class="local">Runs on this PC only · Look, don't touch</span></div>
+</header>
 <main>
 <section role="tabpanel" id="p-hunt" aria-labelledby="t-hunt">
-<div class="grid"><div>{FLORIDA}<p class="hint" style="margin:4px 0">Click the map to pick the middle of the hunt
-(rough outline: type exact numbers on the right).</p></div>
-<form id="hunt"><fieldset><legend>Where</legend>
-<label>Latitude <input type="number" id="lat" step="0.000001" min="24" max="31.5" required></label>
-<label>Longitude <input type="number" id="lon" step="0.000001" min="-88" max="-79" required></label>
-<label>Radius (meters) <input type="number" id="radius" value="5000" min="100" max="100000" required></label>
-<label>Place name (for newspapers) <input type="text" id="place" maxlength="60" placeholder="Cedar Key"></label>
-</fieldset><fieldset><legend>What to run</legend>
-<label><input type="checkbox" id="dry_run" checked> Dry Run Preview</label>
-<p class="hint">Only lists what it would download. Untick to really download and hunt.</p>
-<label><input type="checkbox" id="sonar" checked> NOAA Sonar</label>
-<p class="hint">NOAA multibeam + sonar surveys in the circle: download, hunt, fact-check, rebuild the page (hunt.py).</p>
-<label><input type="checkbox" id="lidar"> Shallow LiDAR</label>
-<p class="hint">Shallow maps for the circle: Army Corps channel surveys and NOAA BlueTopo (fetch_maps). Hunting them
-is still a by-hand step (README).</p>
-<label><input type="checkbox" id="newspapers"> Old Newspapers</label>
-<p class="hint">Library of Congress newspapers 1850-1930 for the place name above (find_history).</p>
-<label><input type="checkbox" id="grade"> AI Card Grader</label>
-<p class="hint">LM Studio grades the report cards (must be running, with a vision model).</p>
-</fieldset><button type="submit" class="go" id="run">Run Hunt</button></form></div>
-<h2>Live output</h2><pre id="log" aria-live="polite" tabindex="0">Nothing running yet.</pre>
+  <div class="title"><div><h1>New Hunt</h1><p class="sub" id="where">No spot picked yet: click the map or type one in.</p></div>
+  <div class="actions"><button type="submit" form="huntform" class="btn primary" id="run">Run hunt</button></div></div>
+  <div class="hunt">
+    <div class="panel area">
+      <div class="phead"><h2>Hunt area</h2><div class="legend"><span><i class="past"></i><span id="pastn">Earlier hits</span></span><span><i class="ring"></i>This hunt</span></div></div>
+      {FLORIDA}
+      <p class="readout num" id="near">Pick a spot to see how far it is from your earlier hits.</p>
+    </div>
+    <form id="huntform" class="panel opts" novalidate>
+      <fieldset><legend class="h2">Where</legend>
+      <div class="fields">
+        <div class="field"><label for="lat">Latitude</label><input type="number" id="lat" step="0.0001" min="24" max="31.5" placeholder="27.5380" required inputmode="decimal"></div>
+        <div class="field"><label for="lon">Longitude</label><input type="number" id="lon" step="0.0001" min="-88" max="-79" placeholder="-82.8700" required inputmode="decimal"></div>
+        <div class="field"><label for="radius">Radius (m)</label><input type="number" id="radius" value="5000" min="100" max="100000" step="100" required inputmode="numeric"></div>
+        <div class="field"><label for="place">Place, for newspapers</label><input type="text" id="place" maxlength="60" placeholder="Cedar Key" autocomplete="off"></div>
+      </div></fieldset>
+      <fieldset><legend class="h2">What to run</legend>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="dry_run" checked><b>Dry run preview</b><small>Only lists what it would download. Untick to download and hunt for real.</small></label>
+        <label class="check"><input type="checkbox" id="sonar" checked><b>NOAA sonar</b><small>Depth maps and sonar surveys in the circle: hunt, fact-check, rebuild results.</small></label>
+        <label class="check"><input type="checkbox" id="lidar"><b>Shallow LiDAR</b><small>Army Corps channel surveys and NOAA BlueTopo for the circle (download only).</small></label>
+        <label class="check"><input type="checkbox" id="newspapers"><b>Old newspapers</b><small>Library of Congress papers, 1850-1930, for the place name.</small></label>
+        <label class="check"><input type="checkbox" id="grade"><b>AI card grader</b><small id="gradenote">LM Studio grades the report cards on this PC.</small></label>
+      </div></fieldset>
+    </form>
+    <div class="panel output">
+      <div class="phead"><h2>Live output</h2><span class="meta num" id="state">Idle</span></div>
+      <pre class="log" id="log" tabindex="0" aria-live="polite"><span class="empty">Nothing running. Each step's output shows here as it happens.</span></pre>
+    </div>
+  </div>
 </section>
+
 <section role="tabpanel" id="p-res" aria-labelledby="t-res" hidden>
-<p><button type="button" class="go" id="retrain">Retrain Learner</button>
-Learns from your Boat / Not labels, then rebuilds the page below. "Maybe" is saved but skipped.</p>
-<pre id="rlog" aria-live="polite" tabindex="0" style="height:140px" hidden></pre>
-<iframe id="page" title="Results page" src="/results/index.html"></iframe>
+  <div class="title"><div><h1>Results &amp; Training</h1><p class="sub num" id="labsum">Loading your hits…</p></div>
+  <div class="actions"><button type="button" class="btn primary" id="retrain">Retrain learner</button></div></div>
+  <pre class="log" id="rlog" tabindex="0" aria-live="polite" hidden></pre>
+  <iframe id="page" class="frame" title="Results page" src="about:blank" data-src="/results/index.html"></iframe>
 </section>
+
 <section role="tabpanel" id="p-store" aria-labelledby="t-store" hidden>
-<p>Raw maps (.bag/.tif) are the big files. Clearing them is only offered for NOAA survey folders that found
-nothing; reference, H13283, H13284 and any favorite or shortlist survey are kept. <code>run_batch</code> can
-download a cleared survey again.</p>
-<p><button type="button" id="refresh">Refresh</button> <span id="total"></span></p>
-<div class="wrap"><table><thead><tr><th scope="col">Folder</th><th scope="col">Size</th><th scope="col">Raw maps</th>
-<th scope="col">Hits</th><th scope="col">Clear raw maps</th></tr></thead><tbody id="store"></tbody></table></div>
+  <div class="title"><div><h1>Storage</h1><p class="sub num" id="total">Reading data\…</p></div>
+  <div class="actions"><button type="button" class="btn" id="refresh">Refresh</button></div></div>
+  <dl class="panel kpis" id="kpis">
+    <div><dt>In data\</dt><dd id="k-all">–</dd></div>
+    <div><dt>Raw maps</dt><dd id="k-raw">–</dd></div>
+    <div><dt>Can clear now</dt><dd id="k-clear">–</dd></div>
+    <div><dt>Folders</dt><dd id="k-n">–</dd></div>
+  </dl>
+  <div class="panel">
+    <div class="phead"><h2>Folders, biggest first</h2><span class="meta">reference, H13283, H13284, favorites, shortlist and studied surveys are always kept</span></div>
+    <table><thead><tr><th scope="col">Folder</th><th scope="col" class="num">Hits</th><th scope="col" class="num hide-phone">Raw maps</th>
+    <th scope="col" class="num">Size</th><th scope="col"><span class="sr">Action</span></th></tr></thead><tbody id="store"></tbody></table>
+  </div>
 </section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
 const post = async (path, body) => {
   const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json", "X-Hunter": "1"},
     body: JSON.stringify(body || {})});
@@ -73,87 +247,167 @@ const post = async (path, body) => {
   if (!r.ok) throw new Error(out.error || r.status);
   return out;
 };
-// tabs
+const size = b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(1) + " MB"
+  : b > 0 ? (b / 1e3).toFixed(0) + " kB" : "0 MB";
+const sizeParts = b => { const [n, u] = size(b).split(" "); return [n, u]; };
+
+// tabs (the rail); the hash remembers the open one
 const tabs = ["t-hunt", "t-res", "t-store"].map($);
-function pick(t) {
+function pick(t, focus) {
   for (const o of tabs) {
     const on = o === t;
     o.setAttribute("aria-selected", String(on)); o.tabIndex = on ? 0 : -1;
     $(o.getAttribute("aria-controls")).hidden = !on;
   }
+  history.replaceState(null, "", "#" + t.dataset.hash);
+  if (focus) t.focus();
   if (t.id === "t-store") loadStorage();
+  if (t.id === "t-res") { const f = $("page"); if (f.src === "about:blank") f.src = f.dataset.src; loadSummary(); }
 }
 tabs.forEach((t, i) => {
   t.addEventListener("click", () => pick(t));
   t.addEventListener("keydown", e => {
-    const d = {ArrowRight: 1, ArrowLeft: -1}[e.key];
-    if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; pick(n); n.focus(); }
+    const d = {ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1}[e.key];
+    if (d) { e.preventDefault(); pick(tabs[(i + d + tabs.length) % tabs.length], true); }
   });
 });
-// map: same projection as make_index.py (x = (lon + 88) * 88.7, y = (31.1 - lat) * 100)
-const svg = $("map"), ns = "http://www.w3.org/2000/svg";
-const mark = document.createElementNS(ns, "circle");
-mark.setAttribute("r", "7"); mark.setAttribute("fill", "#cf222e"); mark.setAttribute("stroke", "#fff");
-mark.setAttribute("stroke-width", "2"); mark.style.display = "none"; svg.append(mark);
-function place(lat, lon) {
-  if (!isFinite(lat) || !isFinite(lon)) { mark.style.display = "none"; return; }
-  mark.setAttribute("cx", ((lon + 88) * 88.7).toFixed(1)); mark.setAttribute("cy", ((31.1 - lat) * 100).toFixed(1));
-  mark.style.display = "";
+
+// LM Studio light in the top bar
+fetch("/api/lmstudio").then(r => r.json()).then(s => {
+  $("lm").lastChild.textContent = s.up ? "LM Studio: on" + (s.models.length ? " · " + s.models[0] : "") : "LM Studio: off";
+  $("lmdot").classList.toggle("on", s.up);
+  if (!s.up) $("gradenote").textContent = "LM Studio is off right now. Start it with a vision model first.";
+}).catch(() => { $("lm").lastChild.textContent = "LM Studio: unknown"; });
+
+// map: same projection as make_index.py (x = (lon + 88) * 88.7, y = (31.1 - lat) * 100; 100 units per degree)
+const svg = $("map");
+svg.setAttribute("aria-label", "Map of Florida: click to pick the middle of the hunt");
+const el = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+const past = el("g", {"aria-hidden": "true"}), aim = el("g", {"aria-hidden": "true"});
+let HITS = [];
+svg.append(past, aim);
+function drawAim() {
+  aim.replaceChildren();
+  const lat = parseFloat($("lat").value), lon = parseFloat($("lon").value), rad = parseFloat($("radius").value) || 5000;
+  const ok = lat >= 24 && lat <= 31.5 && lon >= -88 && lon <= -79;
+  if (!ok) { $("where").textContent = "No spot picked yet: click the map or type one in.";
+    $("near").textContent = "Pick a spot to see how far it is from your earlier hits."; return; }
+  let best = null;
+  for (const [a, b, s] of HITS) {  // flat-earth distance: fine for "how far away" at Florida scale
+    const d = Math.hypot((a - lat) * 111.32, (b - lon) * 111.32 * Math.cos(lat * Math.PI / 180));
+    if (!best || d < best[0]) best = [d, s];
+  }
+  $("near").textContent = !best ? "No earlier hits on your list yet." : best[0] * 1000 <= rad
+    ? `An earlier ${best[1]} hit sits inside this circle (${best[0].toFixed(1)} km from the middle).`
+    : `Nearest earlier hit: ${best[1]}, ${best[0].toFixed(1)} km away.`;
+  const x = (lon + 88) * 88.7, y = (31.1 - lat) * 100, r = Math.max(rad / 111320 * 100, 9), t = r + 8;
+  aim.append(el("circle", {class: "aim", cx: x, cy: y, r}),
+    el("path", {class: "aim", d: `M${x} ${y - t}v8M${x} ${y + t}v-8M${x - t} ${y}h8M${x + t} ${y}h-8`}),
+    el("circle", {class: "aim-dot", cx: x, cy: y, r: 2.5}));
+  const km = rad >= 1000 ? (rad / 1000).toFixed(1) + " km" : Math.round(rad) + " m";
+  $("where").textContent = `${km} circle around ${lat.toFixed(4)}° N, ${Math.abs(lon).toFixed(4)}° W · ` +
+    ($("dry_run").checked ? "preview only, nothing downloads" : "real hunt: downloads and hunts");
 }
 svg.addEventListener("click", e => {
   const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
   const s = p.matrixTransform(svg.getScreenCTM().inverse());
   $("lat").value = (31.1 - s.y / 100).toFixed(4); $("lon").value = (s.x / 88.7 - 88).toFixed(4);
-  place(+$("lat").value, +$("lon").value);
+  drawAim();
 });
-for (const id of ["lat", "lon"]) $(id).addEventListener("input", () => place(+$("lat").value, +$("lon").value));
-// jobs
-async function follow(job, log, done) {
-  log.hidden = false; log.textContent = "";
-  let from = 0;
+for (const id of ["lat", "lon", "radius", "dry_run"]) $(id).addEventListener("input", drawAim);
+drawAim();
+
+async function loadSummary() {
+  try {
+    const s = await (await fetch("/api/summary")).json();
+    HITS = s.hits; drawAim();
+    past.replaceChildren(...s.hits.map(([lat, lon]) => el("circle", {class: "hit", cx: (lon + 88) * 88.7, cy: (31.1 - lat) * 100, r: 4})));
+    $("pastn").textContent = `Earlier hits (${s.hits.length})`;
+    const L = s.labels, n = L.boat + L.not + L.maybe;
+    $("labsum").textContent = `${s.hits.length} hits on your list · ${n} labeled: ${L.boat} boat, ${L.not} not, ${L.maybe} maybe`;
+  } catch (e) { $("labsum").textContent = "Couldn't read your hit list: " + e.message; }
+}
+loadSummary();
+addEventListener("message", e => { if (e.origin === location.origin && e.data === "labels") loadSummary(); });
+
+// jobs: one at a time, output streamed line by line
+function addLine(log, text) {
+  const d = document.createElement("div");
+  d.textContent = text;
+  if (text.startsWith("> ")) d.className = "cmd";
+  else if (/^(Stopped|Couldn't|Traceback|\w*Error)/.test(text)) d.className = "bad";
+  log.append(d);
+}
+async function follow(job, log, state, done) {
+  log.hidden = false; log.replaceChildren();
+  const t0 = Date.now(); let from = 0, step = 0;
   for (;;) {
     let s;
     try { s = await (await fetch(`/api/job?id=${job}&from=${from}`)).json(); }
-    catch (e) { log.textContent += "\nLost touch with the app: is it still running?"; return; }
-    if (s.lines.length) { log.textContent += s.lines.join("\n") + "\n"; log.scrollTop = log.scrollHeight; }
+    catch (e) { addLine(log, "Couldn't reach the app: is it still running?"); log.lastChild.className = "bad"; return; }
+    for (const line of s.lines) { if (line.startsWith("> ")) step++; addLine(log, line); }
+    if (s.lines.length) log.scrollTop = log.scrollHeight;
     from = s.next;
-    if (s.done) { log.textContent += s.code ? "\nFinished with a problem (see above)." : "\nDone."; done && done(s.code); return; }
+    const secs = Math.round((Date.now() - t0) / 1000);
+    if (s.done) {
+      if (state) state.textContent = s.code ? `Stopped at step ${step} after ${secs} s` : `Done in ${secs} s`;
+      const end = document.createElement("div"); end.className = s.code ? "bad" : "ok";
+      end.textContent = s.code ? "Finished with a problem (see above)." : "Done."; log.append(end);
+      log.scrollTop = log.scrollHeight;
+      if (done) done(s.code);
+      return;
+    }
+    if (state) state.textContent = `Running step ${step} · ${secs} s`;
     await new Promise(r => setTimeout(r, 1000));
   }
 }
-$("hunt").addEventListener("submit", async e => {
+$("huntform").addEventListener("submit", async e => {
   e.preventDefault();
   const o = {lat: $("lat").value, lon: $("lon").value, radius: $("radius").value, place: $("place").value};
   for (const k of ["dry_run", "sonar", "lidar", "newspapers", "grade"]) o[k] = $(k).checked;
-  $("run").disabled = true;
-  try { await follow((await post("/api/hunt", o)).job, $("log")); }
-  catch (err) { $("log").textContent = "Can't start: " + err.message; }
-  $("run").disabled = false;
+  $("run").disabled = true; $("run").textContent = "Running…";
+  try { await follow((await post("/api/hunt", o)).job, $("log"), $("state"), () => loadSummary()); }
+  catch (err) {
+    $("log").replaceChildren(); addLine($("log"), "Can't start: " + err.message); $("log").lastChild.className = "bad";
+    $("state").textContent = "Not started";
+  }
+  $("run").disabled = false; $("run").textContent = "Run hunt";
 });
 $("retrain").addEventListener("click", async () => {
-  $("retrain").disabled = true;
-  try { await follow((await post("/api/retrain")).job, $("rlog"), () => $("page").contentWindow.location.reload()); }
-  catch (err) { $("rlog").hidden = false; $("rlog").textContent = "Can't start: " + err.message; }
-  $("retrain").disabled = false;
+  $("retrain").disabled = true; $("retrain").textContent = "Retraining…";
+  try { await follow((await post("/api/retrain")).job, $("rlog"), null, () => { $("page").contentWindow.location.reload(); loadSummary(); }); }
+  catch (err) { $("rlog").hidden = false; $("rlog").replaceChildren(); addLine($("rlog"), "Can't start: " + err.message); }
+  $("retrain").disabled = false; $("retrain").textContent = "Retrain learner";
 });
+
 // storage
-const size = b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : (b / 1e6).toFixed(1) + " MB";
+function kpi(id, bytes) { const [n, u] = sizeParts(bytes); const s = document.createElement("span"); s.textContent = u; $(id).replaceChildren(n, s); }
 async function loadStorage() {
-  const body = $("store");
   let list;
   try { list = await (await fetch("/api/storage")).json(); }
   catch (e) { $("total").textContent = "Couldn't read data\\: " + e.message; return; }
+  list.sort((a, b) => b.bytes - a.bytes);
+  const all = list.reduce((a, r) => a + r.bytes, 0), raw = list.reduce((a, r) => a + r.raw_bytes, 0);
+  const clear = list.filter(r => r.can_clear).reduce((a, r) => a + r.raw_bytes, 0);
+  kpi("k-all", all); kpi("k-raw", raw); kpi("k-clear", clear); $("k-n").textContent = list.length;
+  $("total").textContent = clear ? `${size(clear)} of raw maps can be cleared and downloaded again later.`
+    : "Nothing to clear: every raw map belongs to a hit, a favorite or a study.";
+  const top = list.length ? list[0].bytes : 1, body = $("store");
   body.replaceChildren();
-  $("total").textContent = "data\\ holds " + size(list.reduce((a, r) => a + r.bytes, 0)) + " in all.";
-  for (const r of list) {
-    const tr = document.createElement("tr");
-    for (const v of [r.folder, size(r.bytes), size(r.raw_bytes), r.hits == null ? "-" : r.hits]) {
-      const td = document.createElement("td"); td.textContent = v; tr.append(td);
+  list.forEach((r, i) => {
+    const tr = document.createElement("tr"), name = document.createElement("td"), bar = document.createElement("div");
+    name.textContent = r.folder; name.className = "folder";
+    bar.className = "bar" + (i === 0 ? " top" : ""); bar.style.width = Math.max(r.bytes / top * 100, 0.5) + "%";
+    name.append(bar); tr.append(name);
+    for (const [v, cls] of [[r.hits == null ? "–" : r.hits, "num" + (r.hits ? "" : " zero")],
+                            [size(r.raw_bytes), "num hide-phone" + (r.raw_bytes ? "" : " zero")], [size(r.bytes), "num"]]) {
+      const td = document.createElement("td"); td.textContent = v; td.className = cls; tr.append(td);
     }
-    const td = document.createElement("td");
+    const act = document.createElement("td"); act.className = "act";
     if (r.can_clear) {
       const b = document.createElement("button");
-      b.type = "button"; b.className = "danger"; b.textContent = "Clear " + size(r.raw_bytes);
+      b.type = "button"; b.className = "btn danger"; b.textContent = "Clear " + size(r.raw_bytes);
+      b.setAttribute("aria-label", `Clear raw maps in ${r.folder}, ${size(r.raw_bytes)}`);
       b.addEventListener("click", async () => {
         if (!confirm(`Delete the raw .bag/.tif maps in data\\${r.folder} (${size(r.raw_bytes)})? This can't be undone ` +
                      "here, but run_batch can download them again. PDFs and pins stay.")) return;
@@ -161,10 +415,14 @@ async function loadStorage() {
         catch (err) { alert("Couldn't clear it: " + err.message); }
         loadStorage();
       });
-      td.append(b);
-    } else td.textContent = "kept: " + r.why;
-    tr.append(td); body.append(tr);
-  }
+      act.append(b);
+    } else act.textContent = "Kept: " + r.why;
+    tr.append(act); body.append(tr);
+  });
 }
 $("refresh").addEventListener("click", loadStorage);
+
+const fromHash = () => pick(tabs.find(t => "#" + t.dataset.hash === location.hash) || tabs[0]);
+addEventListener("hashchange", fromHash);
+fromHash();
 </script></body></html>

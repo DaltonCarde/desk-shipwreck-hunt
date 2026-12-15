@@ -63,6 +63,9 @@ with tempfile.TemporaryDirectory() as d:
     for bad in ({"label": "yes"}, {"survey": "../x", "label": "boat"}, {"lat": "north", "label": "boat"}):
         assert call("POST", "/api/label", hit | bad)[0] == 400, bad
 
+    s, summ = call("GET", "/api/summary")
+    assert s == 200 and summ["hits"] == [[27.5, -82.8, "H00002"]] and summ["labels"] == {"boat": 0, "not": 0, "maybe": 0}
+
     # storage: only zero-hit NOAA survey folders that aren't protected can be cleared
     s, store = call("GET", "/api/storage")
     by = {r["folder"]: r for r in store}
