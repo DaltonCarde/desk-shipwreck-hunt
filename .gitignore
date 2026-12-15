@@ -1,0 +1,11 @@
+# Downloaded NOAA data (gigabytes) and your own results: your hits and favorites are a private treasure map
+data/
+results/
+# Python
+.venv/
+__pycache__/
+*.pyc
+# Personal assistant notes
+CLAUDE.md
+# Half-finished downloads
+*.part
