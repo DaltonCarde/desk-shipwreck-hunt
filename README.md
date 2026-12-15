@@ -150,6 +150,12 @@ py -3.12 -m venv .venv
 Then open **http://127.0.0.1:8766** in your browser. It runs only on your own PC (nothing extra to install),
 and you stop it with **Ctrl+C**.
 
+<p align="center">
+  <img src="docs/app.png" width="1000" height="625"
+       alt="The app's New Hunt tab: a dark Florida chart with a yellow survey ring on the charted DtoN1 wreck near Tampa Bay, the hunt choices, and a finished dry run listing the NOAA surveys in a 20 km circle">
+  <br><em>The New Hunt tab after a dry run around the public DtoN1 wreck.</em>
+</p>
+
 - **New Hunt:** click a spot on the Florida map (or type it), pick a radius, tick what to run (Dry Run
   Preview, NOAA Sonar, Shallow LiDAR, Old Newspapers, AI Card Grader) and press **Run Hunt**. The output
   shows up live.
